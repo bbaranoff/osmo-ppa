@@ -1,0 +1,68 @@
+name: ppa
+# Source packages of the bench repositories, signed and sent to the Launchpad PPA.
+# By hand (Actions > ppa > Run workflow). Needs, in this repository's settings:
+#   secret   PPA_GPG_PRIVATE_KEY   the armored private key registered on Launchpad
+#   secret   PPA_GPG_PASSPHRASE    its passphrase (leave unset for a key without one)
+#   variable PPA                   ppa:<launchpad id>/<ppa name>
+# Without them: the packages are built unsigned and kept as an artifact, nothing is sent.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Repositories, comma separated (empty: all)"
+        default: ""
+      rev:
+        description: "Revision (2, 3... to send the same commit again)"
+        default: "1"
+      series:
+        description: "Ubuntu series"
+        default: "noble"
+      upload:
+        description: "Send to Launchpad"
+        type: boolean
+        default: true
+
+jobs:
+  ppa:
+    runs-on: ubuntu-24.04
+    env:
+      PPA: ${{ vars.PPA }}
+      GPG_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
+      GPG_PASS: ${{ secrets.PPA_GPG_PASSPHRASE }}
+      ONLY: ${{ inputs.only }}
+      REV: ${{ inputs.rev }}
+      SERIES: ${{ inputs.series }}
+      UPLOAD: ${{ inputs.upload }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev debhelper dput gnupg
+      - name: The signing key
+        id: key
+        run: |
+          if [ -z "$GPG_KEY" ]; then echo "no PPA_GPG_PRIVATE_KEY: unsigned build, nothing sent"; exit 0; fi
+          mkdir -p ~/.gnupg && chmod 700 ~/.gnupg
+          echo "allow-loopback-pinentry" > ~/.gnupg/gpg-agent.conf
+          printf '%s' "$GPG_PASS" > ~/.gnupg/pass && chmod 600 ~/.gnupg/pass
+          printf 'pinentry-mode loopback\npassphrase-file %s\nbatch\n' ~/.gnupg/pass > ~/.gnupg/gpg.conf
+          printf '%s\n' "$GPG_KEY" | gpg --batch --import
+          echo "id=$(gpg --list-secret-keys --with-colons | awk -F: '$1=="fpr" {print $10; exit}')" >> "$GITHUB_OUTPUT"
+      - name: Source packages (and the upload)
+        env:
+          KEY_ID: ${{ steps.key.outputs.id }}
+        run: |
+          args=(--clone --owner "$GITHUB_REPOSITORY_OWNER" --series "$SERIES" --rev "$REV")
+          [ -n "$ONLY" ] && args+=(--only "$ONLY")
+          [ -n "$KEY_ID" ] && args+=(--key "$KEY_ID")
+          if [ -n "$KEY_ID" ] && [ -n "$PPA" ] && [ "$UPLOAD" = true ]; then args+=(--upload "$PPA"); fi
+          ./ppa.sh "${args[@]}"
+      - name: Forget the key
+        if: always()
+        run: rm -rf ~/.gnupg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-packages
+          path: |
+            ppa/*.dsc
+            ppa/*.tar.*
+            ppa/*.changes
