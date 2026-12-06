@@ -35,7 +35,7 @@ By hand, one command per terminal:
 | `interface` | osmo-banc-interface | the air of the bench: the bridge BTS <-> DSP, its seed, its radio (I/Q over rtl_tcp) |
 | `dspcon` | c54x-exe | the Calypso DSP (TI C54x) running its ROM |
 | `qosmocon` | qosmo | the Calypso ARM in QEMU, with the layer 1 firmware |
-| `mobile`, `ccch_scan`... | osmocom-bb-host | the phone's layers 2-3. `~/.osmocom/bb/mobile.cfg`: the voice by the DSP ROM (`io-handler l1phy`, with dspcon); `mobile-gapk.cfg`: by gapk, for `grgsm_exe` |
+| `mobile`, `ccch_scan`... | osmocom-bb-host | the phone's layers 2-3. `~/.osmocom/bb/mobile.cfg`: the voice by the DSP ROM (`io-handler l1phy`, with dspcon); `mobile_grgsm.cfg`: by gapk, for `grgsm_exe` |
 | `grgsm capture\|decode\|livemon` | osmo-banc-interface + gr-gsm | gr-gsm on the radio of the interface, as on real air |
 | `pbx` | osmo-banc-pbx | Asterisk and osmo-sip-connector |
 | `install_configs` | osmo-banc-operator | the configurations at their places, rendered with their default values; done by the package at install |
