@@ -10,7 +10,7 @@ Rules-Requires-Root: no
 Package: osmo-norf-dsp
 Architecture: all
 Depends: ${misc:Depends}, tmux, osmo-banc-operator, osmo-banc-pbx, osmo-banc-interface,
- osmo-banc-configs, osmocom-bb-host, qosmo, c54x-exe
+ osmocom-bb-host, qosmo, c54x-exe
 Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk
 Description: The GSM bench with the emulated Calypso phone - DSP path, without GNU Radio
  Everything of the PPA for the bench whose phone runs its real DSP code:

@@ -3,7 +3,7 @@
 #  ppa.sh - the repositories of the GSM bench, as source packages for a Launchpad PPA (osmo-ppa)
 # =============================================================================
 #
-#  Each repository (operator, pbx, interface, osmo-gtk, pmos, configs,
+#  Each repository (operator, pbx, interface, osmo-gtk, pmos,
 #  calamares, addition, firmware) carries its debian/ (arch all, installed into
 #  /opt/GSM/<name>). Launchpad takes SOURCE packages only and builds them itself:
 #  this script makes them, signed, and uploads them.
@@ -32,7 +32,7 @@ GSM="${GSM_ROOT:-/opt/GSM}"
 # gr-gsm (with its Python environment), osmo-all (osmo-norf-dsp, osmo-norf-all, the osmo-all command, five prebuilt firmwares).
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
 # osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
-REPOS="operator pbx interface configs osmocom-bb qosmo c54x gr-gsm osmo-all"
+REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm osmo-all"
 OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff
 while [ $# -gt 0 ]; do
     case "$1" in

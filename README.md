@@ -20,7 +20,7 @@ package (then `sudo qosmocon --dl-l1-web` once, for the firmware).
 
 By hand, one command per terminal:
 
-    osmocom   interface   dspcon   qosmocon   mobile   [grgsm] [pbx] [configs]
+    osmocom   interface   dspcon   qosmocon   mobile   [grgsm] [pbx]
 
 | command | package | what |
 |---|---|---|
@@ -31,13 +31,14 @@ By hand, one command per terminal:
 | `mobile`, `ccch_scan`... | osmocom-bb-host | the phone's layers 2-3 |
 | `grgsm capture\|decode\|livemon` | osmo-banc-interface + gr-gsm | gr-gsm on the radio of the interface, as on real air |
 | `pbx` | osmo-banc-pbx | Asterisk and osmo-sip-connector |
-| `configs`, `install_configs` | osmo-banc-configs | the configurations at their places; `dpkg-reconfigure osmo-banc-configs` selects the sets |
+| `install_configs` | osmo-banc-operator | the configurations at their places, rendered with their default values; done by the package at install |
 | `osmo-all [ccch_scan] [pbx] [grgsm] [tmux]` | osmo-norf-dsp | all of the above in one tmux session: a pane each, a window each |
 
 State of this text (2026-12-06). Done on the bench: registration and a call to 600 with these
 programs; `grgsm capture` then `grgsm decode` on the radio (SCH and System Information read).
-Done in a blank Ubuntu 24.04 container: install of operator, pbx, interface, configs and the
-firmware package, the debconf selection of configs, a full build of gr-gsm. NOT done: the lines
+Done in a blank Ubuntu 24.04 container: install of operator, pbx, interface and the
+firmware package, a full build of gr-gsm. On a GitHub Ubuntu 24.04 runner: operator installs its
+configurations rendered (no raw template), and keeps them when Asterisk is installed after. NOT done: the lines
 above replayed together on a blank machine; `osmo-all` with the real programs (its tmux layout
 was tried with stand-ins); a run of the packaged `qosmo`, `c54x-exe` and `gr-gsm` binaries.
 
@@ -51,7 +52,6 @@ them, signs them and sends them with `dput`:
 | osmo-banc-operator | osmo-banc-operator | [operator](https://github.com/bbaranoff/operator) (its `debian/`) |
 | osmo-banc-pbx | osmo-banc-pbx | [pbx](https://github.com/bbaranoff/pbx) |
 | osmo-banc-interface | osmo-banc-interface | [interface](https://github.com/bbaranoff/interface) |
-| osmo-banc-configs | osmo-banc-configs | [configs](https://github.com/bbaranoff/configs) |
 | osmocom-bb-host | osmocom-bb-host | `osmocom-bb/`: OsmocomBB at a pinned commit + the bench's patch, `make nofirmware` |
 | qosmo | qosmo | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmO) at a pinned commit: QEMU with the Calypso machine, qosmocon |
 | c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exE) at pinned commits |
