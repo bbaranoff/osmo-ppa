@@ -1,0 +1,44 @@
+name: install
+# The README, replayed on a blank Ubuntu 24.04 from the PPA itself: apt install osmo-dsp (or osmo-all),
+# then what apt must have done alone - the commands there, the configurations rendered at their places.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "osmo-dsp or osmo-all"
+        default: "osmo-dsp"
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    env:
+      PACKAGE: ${{ inputs.package }}
+    steps:
+      - name: The repositories (README, steps 0 to 2)
+        run: |
+          case "$PACKAGE" in osmo-dsp|osmo-all) ;; *) echo "package: osmo-dsp or osmo-all"; exit 2 ;; esac
+          sudo apt-get install -y curl
+          sudo add-apt-repository -y ppa:pl4ystore/ppa
+          sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
+          echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list
+          sudo apt-get update
+      - name: apt install
+        run: sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$PACKAGE"
+      - name: What apt did
+        run: |
+          dpkg -l | grep -E 'osmo-|qosmo|c54x|gr-gsm|grgsm|asterisk ' | awk '{print $2, $3}'
+          for c in osmo-all osmocom interface dspcon qosmocon mobile install_configs pbx; do command -v "$c"; done
+          if dpkg -s osmo-banc-configs >/dev/null 2>&1; then echo "osmo-banc-configs installed"; exit 1; fi
+          if [ "$PACKAGE" = osmo-dsp ]; then for p in gnuradio gr-osmosdr gr-gsm grgsm-exe; do if dpkg -s "$p" >/dev/null 2>&1; then echo "$p installed by osmo-dsp"; exit 1; fi; done; fi
+          install_configs --list
+          # the Osmocom services came with it (recommended), and their stock files did not take the place
+          dpkg -s osmo-bsc osmo-msc osmo-hlr osmo-stp osmo-mgw osmo-bts-trx | grep -c '^Status: install ok installed'
+          for f in /etc/osmocom/osmo-bsc.cfg /etc/osmocom/osmo-msc.cfg /etc/osmocom/osmo-hlr.cfg /etc/osmocom/osmo-stp.cfg /etc/osmocom/osmo-mgw.cfg /etc/osmocom/osmo-bts-trx.cfg /etc/asterisk/pjsip.conf /etc/asterisk/extensions.conf /root/.osmocom/bb/mobile.cfg; do
+            sudo test -s "$f" || { echo "missing: $f"; exit 1; }
+            if sudo grep -qE '__[A-Z0-9_]+__' "$f"; then echo "raw template: $f"; exit 1; fi
+            h="$(sudo md5sum "$f" | cut -d' ' -f1)"
+            if dpkg-query -W -f='${Conffiles}\n' 2>/dev/null | grep -qF " $f $h"; then echo "stock file of a package in place: $f"; exit 1; fi
+          done
+          sudo grep -n 'network country code\|mobile network code\|encryption' /etc/osmocom/osmo-bsc.cfg
+          sudo grep -n 'imsi\|rplmn' /root/.osmocom/bb/mobile.cfg
+          osmo-all --help | head -3
