@@ -5,6 +5,7 @@
 ## Install and run
 
 ```sh
+sudo apt install -y curl                                                       # 0. Ubuntu 24.04 does not ship curl
 sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench (this PPA)
 sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
 echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list   # 2. Osmocom's own packages (the network)
