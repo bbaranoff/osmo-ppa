@@ -46,6 +46,13 @@ for a in "$@"; do case "$a" in
     *) echo "osmo-all : « $a » inconnu (ccch_scan, pbx, grgsm, tmux ; --help)" >&2; exit 2 ;; esac; done
 role "osmo-all : tout le banc dans un tmux - interface, osmocom, dspcon, qosmocon, $l23"
 besoin tmux osmocom interface dspcon qosmocon "$l23"
+# the DSP ROM: dspcon --dl-rom-web puts it in ~/.cache/dspcon/rom, and dspcon alone looks in
+# $GSM_ROOT (« ROM missing »: the DSP runs nothing, the mobile never finds the cell)
+ROMD="${DSPCON_ROM:-$HOME/.cache/dspcon/rom}"; DSPCON_ARGS=""
+if [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
+elif [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
+    echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (Ctrl-C quand il tourne)" >&2; exit 1
+fi
 tmux has-session -t "$S" 2>/dev/null && { echo "osmo-all : session $S déjà là (osmo-all attach, osmo-all stop)" >&2; exit 1; }
 # interface first: it is the transceiver of osmo-bts-trx, the BTS of osmocom does not start without it
 interface || exit 1
@@ -55,26 +62,37 @@ mkdir -p "$LOGS"; NOMS=()
 # one window per program, and the window « global »: every one of them in its pane, side by side
 # the window « global »: one pane per program - osmocom, interface, dspcon, qosmocon, mobile...
 tmux new-session -d -s "$S" -n global "journalctl -n 20 -f -u osmo-stp -u osmo-hlr -u osmo-mgw -u osmo-msc -u osmo-bsc -u osmo-bts-trx"
-tmux select-pane -t "$S:global.0" -T osmocom
 TITRES=(osmocom)
 panneau() {   # TITLE COMMAND: one more pane in the window « global »
     tmux split-window -d -t "$S:global" "$2"; tmux select-layout -t "$S:global" tiled >/dev/null; TITRES+=("$1")
 }
 panneau interface "tail -n 30 -F ${INTERFACE_RUN:-/tmp/interface}/pont.log"
-fenetre dspcon dspcon
-# qosmocon waits for the DSP's shared memory, the mobile for the layer 2 socket of qosmocon
-fenetre qosmocon "for i in \$(seq 100); do [ -e /dev/shm/calypso_api_ram ] && break; sleep 0.2; done; qosmocon"
-attente="for i in \$(seq 300); do [ -S /tmp/osmocom_l2 ] && break; sleep 0.2; done"
+# WAITS. Each program starts when the one before it is really there, not when a file exists: a
+# socket or a shared memory left by a run that was killed is there at once, and the next program
+# connects to nobody (« Failed to create unix domain socket /tmp/osmocom_l2: Connection refused »).
+DSP_SOCK="${CALYPSO_DSP_SOCK:-/tmp/calypso_dsp.sock}"; L2_SOCK=/tmp/osmocom_l2
+pgrep -x c54x_exe >/dev/null 2>&1 || rm -f "$DSP_SOCK"
+pgrep -x qosmocon >/dev/null 2>&1 || rm -f "$L2_SOCK"
+ecoute="ss -lxH 2>/dev/null | grep -qw --"   # a socket somebody listens on (no quote: fenetre wraps in '...')
+fenetre dspcon "dspcon $DSPCON_ARGS"
+# qosmocon waits for the socket of the DSP (c54x_exe has loaded its ROM), the mobile for the
+# layer 2 socket of qosmocon, listening
+fenetre qosmocon "for i in \$(seq 300); do $ecoute $DSP_SOCK && break; sleep 0.2; done; qosmocon"
+attente="for i in \$(seq 600); do $ecoute $L2_SOCK && break; sleep 0.2; done; sleep 1"
 if [ "$l23" = mobile ]; then fenetre mobile "$attente; mobile -c $MOBILE_CFG"
 else fenetre ccch_scan "$attente; ccch_scan -a ${OSMO_ALL_ARFCN:-1} -i 127.0.0.1"; fi
 [ "$grgsm" = 1 ] && fenetre grgsm "sleep 5; grgsm livemon"
 for n in "${NOMS[@]}"; do panneau "$n" "tail -n 30 -F $LOGS/$n.log"; done
 [ "$pbx" = 1 ] && panneau pbx "journalctl -n 20 -f -u asterisk -u osmo-sip-connector"
-i=0; for n in "${TITRES[@]}"; do tmux select-pane -t "$S:global.$i" -T "$n"; i=$((i+1)); done
+i=0; for id in $(tmux list-panes -t "$S:global" -F '#{pane_id}'); do tmux select-pane -t "$id" -T "${TITRES[$i]:-}"; i=$((i+1)); done
 tmux set-option -t "$S" pane-border-status top >/dev/null; tmux set-option -t "$S" pane-border-format " #{pane_title} " >/dev/null
 tmux select-window -t "$S:global"
 echo "osmo-all : session tmux $S - fenêtre global (un panneau chacun : ${TITRES[*]}), puis une fenêtre par programme : ${NOMS[*]} ; le réseau : tmux attach -t ${TMUX_SESSION:-calypso}"
-[ "$l23" = mobile ] && echo "osmo-all : le mobile : telnet 127.0.0.1 4247"
+if [ "$l23" = mobile ]; then
+    for i in $(seq 150); do ss -ltnH 2>/dev/null | grep -q ':4247 ' && break; sleep 0.2; done
+    if ss -ltnH 2>/dev/null | grep -q ':4247 '; then echo "osmo-all : le mobile : telnet 127.0.0.1 4247"
+    else echo "osmo-all : le mobile n'a pas ouvert son VTY (4247) : voir $LOGS/mobile.log, $LOGS/qosmocon.log, $LOGS/dspcon.log" >&2; fi
+fi
 echo "osmo-all : journaux $LOGS/*.log ; rejoindre : osmo-all attach ; arrêt : osmo-all stop"
 [ "$attach" = 1 ] && [ -t 1 ] && exec tmux attach -t "$S"
 exit 0
