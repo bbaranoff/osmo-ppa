@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: OsmocomBB
+Source: https://github.com/bbaranoff/osmocom-bb
+
+Files: *
+Copyright: 2010-2026 the OsmocomBB, libosmocore, libosmo-gprs and osmo-gapk authors
+License: GPL-2+
+ OsmocomBB (https://osmocom.org/projects/baseband) with the bench's changes
+ (deps/osmocom-bb-local.patch); under deps/, libosmocore (GPL-2+), libosmo-gprs
+ (AGPL-3+ and GPL-2+ parts, see its COPYING) and osmo-gapk (GPL-3+), unmodified.
+ On Debian systems the GNU GPL version 2 is in /usr/share/common-licenses/GPL-2.

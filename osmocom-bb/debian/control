@@ -1,0 +1,23 @@
+Source: osmocom-bb-host
+Section: net
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+Build-Depends: debhelper-compat (= 13), autoconf, automake, libtool, pkg-config, python3,
+ libtalloc-dev, libsctp-dev, liblua5.3-dev, libgsm1-dev, libopencore-amrnb-dev, libasound2-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/bbaranoff/osmocom-bb
+Rules-Requires-Root: no
+
+Package: osmocom-bb-host
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: python3
+Conflicts: osmo-build-osmocom-bb, osmocom-bb
+Replaces: osmo-build-osmocom-bb
+Description: OsmocomBB host programs of the GSM bench (make nofirmware)
+ mobile, ccch_scan, bcch_scan, cell_log, cbch_sniff, modem, osmocon, osmoload,
+ trxcon, gprsdecode, virtphy: OsmocomBB as the bench runs it (its patches
+ included), built with « make nofirmware ». The Osmocom libraries (libosmocore,
+ libosmo-gprs, osmo-gapk) are linked in statically: no Osmocom library package
+ is needed, none is replaced. trx_toolkit (fake_trx) is in
+ /usr/share/osmocom-bb/trx_toolkit. No Calypso firmware here.

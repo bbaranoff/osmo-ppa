@@ -1,0 +1,38 @@
+#!/usr/bin/make -f
+# The Osmocom libraries first, static, into a private prefix; then « make nofirmware ».
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+P := $(CURDIR)/_deps
+export PKG_CONFIG_PATH := $(P)/lib/pkgconfig
+export PKG_CONFIG := pkg-config --static
+J := -j$(shell nproc)
+STATIC := --prefix=$(P) --enable-static --disable-shared --with-pic
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+override_dh_auto_test:
+
+override_dh_auto_build:
+	cd deps/libosmocore && autoreconf -fi && ./configure $(STATIC) --disable-doxygen --disable-pcsc \
+		--disable-libusb --disable-libsctp --disable-libmnl --disable-uring --disable-gnutls \
+		--disable-systemd-logging --disable-utilities --disable-gb --disable-sim --disable-usb \
+		--disable-external-tests && $(MAKE) $(J) && $(MAKE) install
+	cd deps/libosmo-gprs && autoreconf -fi && ./configure $(STATIC) && $(MAKE) $(J) && $(MAKE) install
+	cd deps/osmo-gapk && autoreconf -fi && ./configure $(STATIC) && $(MAKE) $(J) && $(MAKE) install
+	# static gapk: its .pc names none of the libraries it calls
+	sed -i 's|^Libs: .*|& -lgsm -lopencore-amrnb -lasound -ltalloc|' $(P)/lib/pkgconfig/libosmogapk.pc
+	$(MAKE) -C src nofirmware
+
+override_dh_auto_install:
+	set -e; d=debian/osmocom-bb-host; install -d $$d/usr/bin $$d/usr/share/osmocom-bb $$d/usr/share/doc/osmocom-bb-host; \
+	for b in layer23/src/mobile/mobile layer23/src/modem/modem layer23/src/misc/ccch_scan layer23/src/misc/bcch_scan \
+	         layer23/src/misc/cell_log layer23/src/misc/cbch_sniff layer23/src/misc/echo_test \
+	         osmocon/osmocon osmocon/osmoload trxcon/src/trxcon gprsdecode/gprsdecode virt_phy/src/virtphy; do \
+	    if [ -x src/host/$$b ]; then install -m755 src/host/$$b $$d/usr/bin/; else echo "absent: $$b"; fi; done; \
+	test -x $$d/usr/bin/mobile; test -x $$d/usr/bin/ccch_scan; test -x $$d/usr/bin/trxcon; \
+	cp -r src/target/trx_toolkit $$d/usr/share/osmocom-bb/; \
+	cp deps/VERSIONS deps/osmocom-bb-local.patch $$d/usr/share/doc/osmocom-bb-host/
+
+override_dh_auto_clean:
+	rm -rf _deps

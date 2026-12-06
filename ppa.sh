@@ -27,7 +27,10 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GSM="${GSM_ROOT:-/opt/GSM}"
-REPOS="operator pbx no_rf interface osmo-gtk pmos scripts configs calamares addition firmware"
+# [2026-12-06] what the PPA carries: the six bench repositories, and osmocom-bb (the host programs,
+# make nofirmware - its own assembly, osmocom-bb/). osmo-gtk, pmos, calamares, addition, firmware
+# still have their debian/ (--only takes them) but are not sent by default.
+REPOS="operator pbx no_rf interface scripts configs osmocom-bb"
 OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -54,11 +57,22 @@ WORK="$(mktemp -d "${TMPDIR:-/var/tmp}/osmo-ppa.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 if [ "$CLONE" = 1 ]; then
     GSM="$WORK/src"; mkdir -p "$GSM"
-    for r in $REPOS; do git clone -q "https://github.com/$OWNER/$r" "$GSM/$r" || { echo "ppa.sh : clone de $OWNER/$r impossible" >&2; exit 1; }; done
+    for r in $REPOS; do [ "$r" = osmocom-bb ] && continue
+        git clone -q "https://github.com/$OWNER/$r" "$GSM/$r" || { echo "ppa.sh : clone de $OWNER/$r impossible" >&2; exit 1; }; done
 fi
 
 faits=()
 for r in $REPOS; do
+    if [ "$r" = osmocom-bb ]; then
+        # assembled from pinned commits + the bench's patch (osmocom-bb/SOURCES, local.patch)
+        pkg=osmocom-bb-host; maint="$(sed -n 's/^Maintainer: //p' "$HERE/osmocom-bb/debian/control")"
+        sha="$(sed -n 's/^osmocom-bb [^ ]* \(.......\).*/\1/p' "$HERE/osmocom-bb/SOURCES")"
+        jour="$(git -C "$HERE" log -1 --format=%cd --date=format:%Y%m%d -- osmocom-bb)"
+        ver="0.2.0+git${jour}.${sha}~${SERIES}${REV}"
+        d="$WORK/$r/$pkg-$ver"; mkdir -p "$WORK/$r"
+        if [ "$CLONE" = 1 ]; then "$HERE/osmocom-bb/assemble.sh" "$d" --fetch; else "$HERE/osmocom-bb/assemble.sh" "$d"; fi
+        sujet="osmocom-bb $sha, make nofirmware, static libosmocore/libosmo-gprs/gapk"
+    else
     src="$GSM/$r"
     [ -f "$src/debian/control" ] || { echo "ppa.sh : $src/debian/control absent" >&2; exit 1; }
     pkg="$(sed -n 's/^Source: //p' "$src/debian/control")"
@@ -70,10 +84,12 @@ for r in $REPOS; do
     d="$WORK/$r/$pkg-$ver"
     mkdir -p "$d"
     tar -C "$src" --exclude=./.git --exclude=./dist -cf - . | tar -C "$d" -xf -
+    sujet="$r at $sha: $(git -C "$src" log -1 --format=%s | cut -c1-70)"
+    fi
     cat > "$d/debian/changelog" <<EOF
 $pkg ($ver) $SERIES; urgency=medium
 
-  * $r at $sha: $(git -C "$src" log -1 --format=%s | cut -c1-70)
+  * $sujet
 
  -- $maint  $(date -R)
 EOF

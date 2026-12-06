@@ -1,0 +1,4 @@
+osmocom-bb https://gitea.osmocom.org/phone-side/osmocom-bb eac4eed1eff1003517fbc3e48c360a525707c4ab
+libosmocore https://gitea.osmocom.org/osmocom/libosmocore 75669daf393b7210d5fd302be1aea6e869e0f825
+libosmo-gprs https://gitea.osmocom.org/osmocom/libosmo-gprs 8d844c5a54488ff9bdb3bd0b47a6a947118c80f7
+osmo-gapk https://gitea.osmocom.org/osmocom/gapk beabd023aa5827c0e6428850f1f20ac5a7e5bfe5
