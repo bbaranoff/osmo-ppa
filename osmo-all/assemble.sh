@@ -1,6 +1,6 @@
 #!/bin/bash
-# assemble.sh DEST [--fetch] - the source tree of osmo-all: the metapackages osmo-norf-dsp and
-# osmo-norf-all, the osmo-all command, and osmo-norf-firmware: five OsmocomBB firmware images
+# assemble.sh DEST [--fetch] - the source tree of osmo-all: the metapackages osmo-dsp and
+# osmo-all, the osmo-all command, and osmo-firmware: five OsmocomBB firmware images
 # of the Compal E88 (layer1, trx, loader, hello_world, rssi - highram, .bin and .elf) taken
 # ALREADY BUILT from the firmware repository at the commit of SOURCES. Nothing is compiled.
 # Without --fetch: from $GSM_ROOT/firmware (default /opt/GSM). With: cloned from GitHub.

@@ -9,14 +9,20 @@ sudo apt install -y curl                                                       #
 sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench (this PPA)
 sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
 echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list   # 2. Osmocom's own packages (the network)
-sudo apt update && sudo apt install -y osmo-norf-all osmo-stp osmo-hlr osmo-mgw osmo-msc osmo-bsc osmo-bts-trx osmo-sip-connector asterisk
+sudo apt update && sudo apt install -y osmo-all      # or osmo-dsp: without GNU Radio, gr-osmosdr, gr-gsm
 sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); Ctrl-C when it runs
 sudo osmo-all tmux              # 4. everything, in one tmux session
 telnet 127.0.0.1 4247           #    the mobile: enable, show ms (service is normal), call 1 600 (echo test, with: osmo-all pbx)
 ```
 
-`osmo-norf-dsp` instead of `osmo-norf-all`: the same without GNU Radio, gr-gsm and the firmware
-package (then `sudo qosmocon --dl-l1-web` once, for the firmware).
+Two choices, apt does the rest (programs, firmware images, configurations rendered at their places):
+
+| `sudo apt install osmo-all` | everything: the bench, GNU Radio, gr-osmosdr, gr-gsm |
+|---|---|
+| `sudo apt install osmo-dsp` | the same bench without GNU Radio, gr-osmosdr and gr-gsm |
+
+The Osmocom services and Asterisk are recommended by both: apt takes them with it (line 2 above
+gives it Osmocom's repository).
 
 By hand, one command per terminal:
 
@@ -32,7 +38,7 @@ By hand, one command per terminal:
 | `grgsm capture\|decode\|livemon` | osmo-banc-interface + gr-gsm | gr-gsm on the radio of the interface, as on real air |
 | `pbx` | osmo-banc-pbx | Asterisk and osmo-sip-connector |
 | `install_configs` | osmo-banc-operator | the configurations at their places, rendered with their default values; done by the package at install |
-| `osmo-all [ccch_scan] [pbx] [grgsm] [tmux]` | osmo-norf-dsp | all of the above in one tmux session: a pane each, a window each |
+| `osmo-all [ccch_scan] [pbx] [grgsm] [tmux]` | osmo-dsp | all of the above in one tmux session: a pane each, a window each |
 
 State of this text (2026-12-06). Done on the bench: registration and a call to 600 with these
 programs; `grgsm capture` then `grgsm decode` on the radio (SCH and System Information read).
@@ -56,13 +62,13 @@ them, signs them and sends them with `dput`:
 | qosmo | qosmo | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmO) at a pinned commit: QEMU with the Calypso machine, qosmocon |
 | c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exE) at pinned commits |
 | gr-gsm | gr-gsm | `gr-gsm/`: bkerler/gr-gsm at a pinned commit + two patches; uses Ubuntu's gnuradio 3.10.9 and gr-osmosdr; creates the Python environment /opt/GSM/env and activates it in /etc/bash.bashrc |
-| osmo-all | osmo-norf-dsp, osmo-norf-all, osmo-norf-firmware | `osmo-all/`: the two metapackages, `osmo-all`, five firmware images |
+| osmo-all | osmo-dsp, osmo-all, osmo-firmware | `osmo-all/`: the two metapackages, `osmo-all`, five firmware images |
 
 Ubuntu 24.04 has libosmocore 1.7 and no libosmo-gprs: libosmocore (and libosmo-gprs, osmo-gapk
 for OsmocomBB) are in the sources of `osmocom-bb-host`, `qosmo` and `c54x-exe` and linked statically, so
 these packages need no Osmocom library and replace none.
 
-`osmo-norf-firmware`: layer1, trx, loader, hello_world, rssi for the Compal E88 (highram, .bin
+`osmo-firmware`: layer1, trx, loader, hello_world, rssi for the Compal E88 (highram, .bin
 and .elf), taken already built from [firmware](https://github.com/bbaranoff/firmware) at the
 commit of `osmo-all/SOURCES`; nothing is compiled. **The TI DSP ROM is in no package**:
 `dspcon --dl-rom-web` fetches it when the user asks (`dspcon -h`).
