@@ -27,10 +27,12 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GSM="${GSM_ROOT:-/opt/GSM}"
-# [2026-12-06] what the PPA carries: the six bench repositories, and osmocom-bb (the host programs,
-# make nofirmware - its own assembly, osmocom-bb/). osmo-gtk, pmos, calamares, addition, firmware
-# still have their debian/ (--only takes them) but are not sent by default.
-REPOS="operator pbx no_rf interface scripts configs osmocom-bb"
+# [2026-12-06] what the PPA carries: four bench repositories (their own debian/), then the packages
+# assembled here: osmocom-bb (host programs, make nofirmware), qosmo (QEMU Calypso, qosmocon,
+# c54x-exe, grgsm-exe), gr-gsm (with its Python environment), osmo-norf (osmo-norf-dsp, osmo-norf-all, the osmo-all command, five prebuilt firmwares).
+# Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
+# osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
+REPOS="operator pbx interface configs osmocom-bb qosmo gr-gsm osmo-norf"
 OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -57,21 +59,21 @@ WORK="$(mktemp -d "${TMPDIR:-/var/tmp}/osmo-ppa.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 if [ "$CLONE" = 1 ]; then
     GSM="$WORK/src"; mkdir -p "$GSM"
-    for r in $REPOS; do [ "$r" = osmocom-bb ] && continue
+    for r in $REPOS; do [ -x "$HERE/$r/assemble.sh" ] && continue
         git clone -q "https://github.com/$OWNER/$r" "$GSM/$r" || { echo "ppa.sh : clone de $OWNER/$r impossible" >&2; exit 1; }; done
 fi
 
 faits=()
 for r in $REPOS; do
-    if [ "$r" = osmocom-bb ]; then
-        # assembled from pinned commits + the bench's patch (osmocom-bb/SOURCES, local.patch)
-        pkg=osmocom-bb-host; maint="$(sed -n 's/^Maintainer: //p' "$HERE/osmocom-bb/debian/control")"
-        sha="$(sed -n 's/^osmocom-bb [^ ]* \(.......\).*/\1/p' "$HERE/osmocom-bb/SOURCES")"
-        jour="$(git -C "$HERE" log -1 --format=%cd --date=format:%Y%m%d -- osmocom-bb)"
-        ver="0.2.0+git${jour}.${sha}~${SERIES}${REV}"
+    if [ -x "$HERE/$r/assemble.sh" ]; then
+        # a package assembled here ($r/: debian/, SOURCES with pinned commits, patches, VERSION)
+        pkg="$(sed -n 's/^Source: //p' "$HERE/$r/debian/control")"; maint="$(sed -n 's/^Maintainer: //p' "$HERE/$r/debian/control")"
+        sha="$(sed -n '1s/^[^ ]* [^ ]* \(.......\).*/\1/p' "$HERE/$r/SOURCES" 2>/dev/null || true)"; [ -n "$sha" ] || sha="$(git -C "$HERE" log -1 --format=%h -- "$r")"; [ -n "$sha" ] || sha=local
+        jour="$(git -C "$HERE" log -1 --format=%cd --date=format:%Y%m%d%H%M -- "$r")"; [ -n "$jour" ] || jour="$(date +%Y%m%d%H%M)"
+        ver="$(cat "$HERE/$r/VERSION")+git${jour}.${sha}~${SERIES}${REV}"
         d="$WORK/$r/$pkg-$ver"; mkdir -p "$WORK/$r"
-        if [ "$CLONE" = 1 ]; then "$HERE/osmocom-bb/assemble.sh" "$d" --fetch; else "$HERE/osmocom-bb/assemble.sh" "$d"; fi
-        sujet="osmocom-bb $sha, make nofirmware, static libosmocore/libosmo-gprs/gapk"
+        if [ "$CLONE" = 1 ]; then "$HERE/$r/assemble.sh" "$d" --fetch; else "$HERE/$r/assemble.sh" "$d"; fi
+        sujet="$r $sha (osmo-ppa/$r)"
     else
     src="$GSM/$r"
     [ -f "$src/debian/control" ] || { echo "ppa.sh : $src/debian/control absent" >&2; exit 1; }

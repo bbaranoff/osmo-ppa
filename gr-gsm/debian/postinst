@@ -1,0 +1,20 @@
+#!/bin/sh
+# The bench's Python environment: a venv that sees the system GNU Radio, osmosdr and gr-gsm,
+# activated in interactive bash shells.
+set -e
+ENV=/opt/GSM/env
+if [ "$1" = configure ]; then
+    if [ ! -x "$ENV/bin/python3" ]; then
+        mkdir -p /opt/GSM
+        python3 -m venv --system-site-packages "$ENV" || echo "gr-gsm: could not create $ENV (python3 -m venv)" >&2
+    fi
+    if [ -f /etc/bash.bashrc ] && ! grep -q '^# >>> calypso-env >>>' /etc/bash.bashrc; then
+        cat >> /etc/bash.bashrc <<'EOT'
+# >>> calypso-env >>>
+# The GSM bench's Python environment (package gr-gsm). CALYPSO_NO_ENV=1 to skip it.
+if [ -z "${CALYPSO_NO_ENV:-}" ] && [ -z "${VIRTUAL_ENV:-}" ] && [ -r /opt/GSM/env/bin/activate ]; then . /opt/GSM/env/bin/activate; fi
+# <<< calypso-env <<<
+EOT
+    fi
+fi
+#DEBHELPER#

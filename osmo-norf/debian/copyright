@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: osmo-norf
+
+Files: *
+Copyright: 2026 bbaranoff
+License: GPL-3+
+ Metapackages. On Debian systems the GNU GPL version 3 is in /usr/share/common-licenses/GPL-3.
+
+Files: firmware/*
+Copyright: 2010-2026 the OsmocomBB authors
+License: GPL-2+
+ OsmocomBB firmware, source: https://github.com/bbaranoff/firmware. On Debian systems the
+ GNU GPL version 2 is in /usr/share/common-licenses/GPL-2.

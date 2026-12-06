@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    [ -f /etc/bash.bashrc ] && sed -i '/^# >>> calypso-env >>>/,/^# <<< calypso-env <<</d' /etc/bash.bashrc
+    [ "$1" = purge ] && rm -rf /opt/GSM/env
+fi
+#DEBHELPER#
+exit 0

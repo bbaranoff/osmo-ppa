@@ -1,0 +1,42 @@
+Source: qosmo
+Section: net
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+Build-Depends: debhelper-compat (= 13), pkg-config, python3, python3-venv, ninja-build,
+ flex, bison, libfdt-dev, libglib2.0-dev, libpixman-1-dev, libslirp-dev, zlib1g-dev,
+ autoconf, automake, libtool, libtalloc-dev, libsctp-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/bbaranoff/qosmO
+Rules-Requires-Root: no
+
+Package: qosmo
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, curl
+Conflicts: osmo-build-qosmo, osmo-build-qosmocon
+Replaces: osmo-build-qosmo, osmo-build-qosmocon
+Description: QEMU with the Calypso phone machine, and qosmocon
+ qemu-system-arm -M calypso (the ARM side of an emulated Calypso phone) in
+ /opt/GSM/qemu-install, and qosmocon, which starts it, loads the OsmocomBB
+ firmware and serves L1CTL on /tmp/osmocom_l2 (mobile, ccch_scan).
+ The firmware is in no package: qosmocon --dl-l1-web fetches it.
+
+Package: c54x-exe
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3, curl
+Conflicts: c54x-exe-norom
+Replaces: c54x-exe-norom
+Description: The Calypso DSP (TI C54x) emulated outside QEMU, and dspcon
+ c54x_exe runs the DSP of the Calypso on its mask ROM, frame-locked on the ARM
+ of qosmo; dspcon starts it and serves it to QEMU on /tmp/calypso_dsp.sock.
+ The TI ROM is NOT in this package and is redistributed nowhere here:
+ dspcon --dl-rom-web fetches FreeCalypso's dump when you ask (dspcon -h).
+
+Package: grgsm-exe
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Conflicts: osmo-build-grgsm-exe
+Replaces: osmo-build-grgsm-exe
+Description: The gr-gsm layer 1 of the Calypso, outside QEMU
+ grgsm_exe runs the gr-gsm flavoured layer 1 of the emulated Calypso against
+ its real inputs (the /dev/shm/calypso_* segments, the SCH stream), without
+ ARM nor firmware.

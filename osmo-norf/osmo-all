@@ -1,0 +1,75 @@
+#!/bin/bash
+# osmo-all - the whole bench, started in one tmux session (2026-12-06).
+#
+#   osmo-all [ccch_scan] [pbx] [grgsm] [tmux]     osmocom interface dspcon qosmocon mobile | [ccch_scan] [pbx] [grgsm] [tmux]
+#
+#       always:     osmocom, interface, dspcon, qosmocon, then mobile
+#       ccch_scan   ccch_scan INSTEAD of mobile (both take the layer 2 socket of qosmocon)
+#       pbx         also Asterisk and osmo-sip-connector (calls to 600, SIP)
+#       grgsm       also grgsm livemon on the radio of the interface
+#       tmux        join the tmux session at the end (without it: in the background, logs in
+#                   /tmp/osmo-all/*.log, osmo-all attach to join later)
+#
+#   osmo-all stop | status | attach
+#
+# One tmux session (osmo-all): a window per program, and the window « global » with all of
+# them in panes. By hand, the same thing, one command per terminal.
+# The TI DSP ROM is in no package: dspcon --dl-rom-web once, before. The firmware: the package
+# osmo-norf-firmware (osmo-norf-all), or qosmocon --dl-l1-web.
+set -uo pipefail
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+S="${OSMO_ALL_SESSION:-osmo-all}"
+MOBILE_CFG="${MOBILE_CFG:-$HOME/.osmocom/bb/mobile.cfg}"
+role() { if [ -t 2 ]; then printf '\033[1;33m%s\033[0m\n' "$*" >&2; else printf '%s\n' "$*" >&2; fi; }
+besoin() { local c; for c in "$@"; do command -v "$c" >/dev/null 2>&1 || { echo "osmo-all : commande $c absente" >&2; exit 1; }; done; }
+LOGS="${OSMO_ALL_LOGS:-/tmp/osmo-all}"
+fenetre() {   # NAME COMMAND: its own window (stays open when the command ends), copied to $LOGS/NAME.log
+    : > "$LOGS/$1.log"
+    tmux new-window -d -t "$S:" -n "$1" "bash -c '$2; echo; echo \"[$1 terminé] Entrée pour fermer\"; read _'"
+    tmux pipe-pane -t "$S:$1" "cat >> $LOGS/$1.log"
+    NOMS+=("$1")
+}
+case "${1:-}" in
+    -h|--help) sed -n '2,18p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    attach) exec tmux attach -t "$S" ;;
+    stop)   tmux kill-session -t "$S" 2>/dev/null && echo "osmo-all : session $S fermée (mobile, qosmocon, dspcon)"
+            command -v pbx >/dev/null && pbx status >/dev/null 2>&1 && pbx stop
+            interface stop; osmocom stop; exit 0 ;;
+    status) osmocom status; interface status; command -v pbx >/dev/null && pbx status
+            if tmux has-session -t "$S" 2>/dev/null; then echo "osmo-all : session $S :"; tmux list-windows -t "$S" -F '  #{window_name}  #{pane_current_command}#{?pane_dead, (terminé),}'
+            else echo "osmo-all : pas de session $S"; fi; exit 0 ;;
+esac
+pbx=0; grgsm=0; attach=0; l23=mobile
+for a in "$@"; do case "$a" in
+    pbx|--pbx) pbx=1 ;; grgsm|--grgsm) grgsm=1 ;; ccch_scan|--ccch_scan) l23=ccch_scan ;; mobile) l23=mobile ;;
+    tmux|--tmux|--attach) attach=1 ;; --no-attach) attach=0 ;; start|osmocom|interface|dspcon|qosmocon) ;;
+    *) echo "osmo-all : « $a » inconnu (ccch_scan, pbx, grgsm, tmux ; --help)" >&2; exit 2 ;; esac; done
+role "osmo-all : tout le banc dans un tmux - osmocom, interface, dspcon, qosmocon, $l23"
+besoin tmux osmocom interface dspcon qosmocon "$l23"
+tmux has-session -t "$S" 2>/dev/null && { echo "osmo-all : session $S déjà là (osmo-all attach, osmo-all stop)" >&2; exit 1; }
+osmocom || exit 1
+interface || exit 1
+[ "$pbx" = 1 ] && { command -v pbx >/dev/null && pbx || echo "osmo-all : pbx absent ou en échec" >&2; }
+mkdir -p "$LOGS"; NOMS=()
+# one window per program, and the window « global »: every one of them in its pane, side by side
+tmux new-session -d -s "$S" -n global "tail -n 30 -F ${INTERFACE_RUN:-/tmp/interface}/pont.log"
+tmux select-pane -t "$S:global.0" -T interface
+fenetre dspcon dspcon
+# qosmocon waits for the DSP's shared memory, the mobile for the layer 2 socket of qosmocon
+fenetre qosmocon "for i in \$(seq 100); do [ -e /dev/shm/calypso_api_ram ] && break; sleep 0.2; done; qosmocon"
+attente="for i in \$(seq 300); do [ -S /tmp/osmocom_l2 ] && break; sleep 0.2; done"
+if [ "$l23" = mobile ]; then fenetre mobile "$attente; mobile -c $MOBILE_CFG"
+else fenetre ccch_scan "$attente; ccch_scan -a ${OSMO_ALL_ARFCN:-1} -i 127.0.0.1"; fi
+[ "$grgsm" = 1 ] && fenetre grgsm "sleep 5; grgsm livemon"
+for n in "${NOMS[@]}"; do
+    tmux split-window -d -t "$S:global" "tail -n 30 -F $LOGS/$n.log"
+    tmux select-layout -t "$S:global" tiled >/dev/null
+done
+i=1; for n in "${NOMS[@]}"; do tmux select-pane -t "$S:global.$i" -T "$n"; i=$((i+1)); done
+tmux set-option -t "$S" pane-border-status top >/dev/null; tmux set-option -t "$S" pane-border-format " #{pane_title} " >/dev/null
+tmux select-window -t "$S:global"
+echo "osmo-all : session tmux $S - fenêtre global (tous, en panneaux), puis une fenêtre chacun : ${NOMS[*]} ; le réseau : tmux attach -t ${TMUX_SESSION:-calypso}"
+[ "$l23" = mobile ] && echo "osmo-all : le mobile : telnet 127.0.0.1 4247"
+echo "osmo-all : journaux $LOGS/*.log ; rejoindre : osmo-all attach ; arrêt : osmo-all stop"
+[ "$attach" = 1 ] && [ -t 1 ] && exec tmux attach -t "$S"
+exit 0

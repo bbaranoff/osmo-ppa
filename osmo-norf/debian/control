@@ -1,0 +1,44 @@
+Source: osmo-norf
+Section: metapackages
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/bbaranoff/osmo-ppa
+Rules-Requires-Root: no
+
+Package: osmo-norf-dsp
+Architecture: all
+Depends: ${misc:Depends}, tmux, osmo-banc-operator, osmo-banc-pbx, osmo-banc-interface,
+ osmo-banc-configs, osmocom-bb-host, qosmo, c54x-exe
+Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk
+Description: The GSM bench with the emulated Calypso phone - DSP path, without GNU Radio
+ Everything of the PPA for the bench whose phone runs its real DSP code:
+ the network launcher (osmocom), the air of the bench (interface: bridge,
+ seed, radio), the OsmocomBB host programs (mobile...), QEMU with the Calypso
+ machine and qosmocon, the emulated C54x DSP (c54x_exe, dspcon).
+ The osmo-all command starts all of it in one tmux session.
+ No GNU Radio. The Osmocom network services are recommended: take them from
+ Osmocom's own repository (see the README of osmo-ppa). The TI DSP ROM and
+ the firmware are in no package: dspcon --dl-rom-web, qosmocon --dl-l1-web.
+
+Package: osmo-norf-all
+Architecture: all
+Depends: ${misc:Depends}, osmo-norf-dsp, osmo-norf-firmware, gr-gsm, grgsm-exe, gnuradio, gr-osmosdr
+Description: The GSM bench with the emulated Calypso phone - everything, GNU Radio included
+ osmo-norf-dsp, plus the five prebuilt firmware images (osmo-norf-firmware)
+ and the gr-gsm side: gr-gsm (the bench's, with its Python
+ environment), GNU Radio and gr-osmosdr (Ubuntu's), grgsm_exe. The radio of
+ the interface serves the air of the bench as I/Q over rtl_tcp:
+ grgsm_capture, grgsm_livemon, grgsm_decode run on it as on real air.
+
+Package: osmo-norf-firmware
+Architecture: all
+Depends: ${misc:Depends}
+Conflicts: calypso-firmware, osmo-build-calypso-firmware
+Replaces: calypso-firmware, osmo-build-calypso-firmware
+Description: Five prebuilt OsmocomBB firmware images for the emulated Calypso (Compal E88)
+ layer1, trx, loader, hello_world and rssi (highram, .bin and .elf), installed
+ in /opt/GSM/firmware/board/compal_e88 where qosmocon looks for them. Built
+ from https://github.com/bbaranoff/firmware (OsmocomBB, GPL-2+); the commit is
+ in /opt/GSM/firmware/SOURCE. Nothing is compiled when this package is built.

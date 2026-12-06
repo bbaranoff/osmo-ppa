@@ -1,0 +1,42 @@
+Source: gr-gsm
+Section: libdevel
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+XSBC-Original-Maintainer: Debian Hamradio Maintainers <debian-hams@lists.debian.org>
+Build-Depends: cmake,
+               debhelper-compat (= 13),
+               dh-python,
+               doxygen,
+               python3-docutils,
+               gnuradio-dev,
+               libosmocore-dev,
+               gr-osmosdr,
+               pkg-config,
+               python3-dev,
+	       python3-matplotlib,
+	       python3-numpy,
+               python3-scipy,
+	       python3-six,
+               libcppunit-dev
+X-Python-Version: >= 3.0, << 4.0
+Standards-Version: 4.6.1
+Rules-Requires-Root: no
+Homepage: https://github.com/bkerler/gr-gsm
+
+Package: gr-gsm
+Architecture: any
+Pre-Depends: ${misc:Pre-Depends}
+Depends: ${misc:Depends}, ${python3:Depends}, ${shlibs:Depends},
+         libjs-jquery,
+         gnuradio,
+         gr-osmosdr,
+         python3-venv
+Description: gr-gsm of the GSM bench (BSIC/FN published), with its Python environment
+ GNU Radio blocks and tools for receiving GSM transmissions: bkerler's gr-gsm
+ with the bench's patch (the receiver publishes the BSIC and frame number it
+ decodes from the SCH), built against Ubuntu's GNU Radio and gr-osmosdr, which
+ this package pulls in.
+ .
+ Installing it creates the Python environment /opt/GSM/env (a venv that sees
+ the system GNU Radio) and activates it in interactive shells
+ (/etc/bash.bashrc, between « calypso-env » markers; removed with the package).

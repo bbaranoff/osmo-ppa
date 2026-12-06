@@ -1,0 +1,8 @@
+Document: gr-gsm
+Title: Tools for receiving information transmitted by GSM equipment/devices.
+Author: Piotr Krysik Roman Khassraf Vadim Yanitskiy Vasil Velichkov Pieter Robyns
+Section: Programming
+
+Format: HTML
+Index: /usr/share/doc/gr-gsm/html/index.html
+Files: /usr/share/doc/gr-gsm/html/*
