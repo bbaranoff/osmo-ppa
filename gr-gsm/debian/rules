@@ -6,8 +6,24 @@ export DEB_HOST_MULTIARCH
 %:
 	HOME=$(CURDIR)/debian/tmp dh $@ --with python3 --with numpy3
 
+# libosmocore: static, private (deps/libosmocore, as c54x-exe), so that no libosmo*.so of the
+# system - Ubuntu's or Osmocom's, which share a soname - is loaded with gr-gsm.
+P := $(CURDIR)/_deps
+export PKG_CONFIG_PATH := $(P)/lib/pkgconfig
+# in the order a static link wants (each one before those it needs); no linker flag here: CMake makes
+# every entry of this list a dependency of the library
+OSMO_A := $(P)/lib/libosmocoding.a;$(P)/lib/libosmogsm.a;$(P)/lib/libosmocodec.a;$(P)/lib/libosmoisdn.a;$(P)/lib/libosmocore.a;/usr/lib/$(DEB_HOST_MULTIARCH)/libtalloc.so;/usr/lib/$(DEB_HOST_MULTIARCH)/libsctp.so
+
 override_dh_auto_configure:
-	dh_auto_configure -- -DLIB_SUFFIX="/$(DEB_HOST_MULTIARCH)" -DPYTHON_EXECUTABLE:STRING="/usr/bin/python3"
+	cd deps/libosmocore && autoreconf -fi && ./configure --prefix=$(P) --enable-static --disable-shared --with-pic \
+		--disable-doxygen --disable-pcsc --disable-libusb --disable-libmnl --disable-uring --disable-gnutls \
+		--disable-systemd-logging --disable-utilities --disable-gb --disable-external-tests \
+		&& $(MAKE) -j$(shell nproc) && $(MAKE) install
+	dh_auto_configure -- -DLIB_SUFFIX="/$(DEB_HOST_MULTIARCH)" -DPYTHON_EXECUTABLE:STRING="/usr/bin/python3" \
+		-DLIBOSMOCORE_INCLUDE_DIR=$(P)/include -DLIBOSMOCODEC_INCLUDE_DIR=$(P)/include \
+		-DLIBOSMOGSM_INCLUDE_DIR=$(P)/include -DLIBOSMOCODING_INCLUDE_DIR=$(P)/include \
+		-DLIBOSMOCORE_LIBRARY=$(P)/lib/libosmocore.a -DLIBOSMOCODEC_LIBRARY=$(P)/lib/libosmocodec.a \
+		-DLIBOSMOGSM_LIBRARY=$(P)/lib/libosmogsm.a "-DLIBOSMOCODING_LIBRARY=$(OSMO_A)"
 
 override_dh_auto_install:
 	dh_auto_install

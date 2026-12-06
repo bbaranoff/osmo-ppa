@@ -4,9 +4,20 @@
 # and debian/ (Ubuntu's packaging of gr-gsm, adapted). Always fetched: the bench keeps no clone.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; D="${1:?assemble.sh DEST}"
-read -r name url sha < "$HERE/SOURCES"
-t="$(mktemp -d)"; git init -q "$t"; git -C "$t" fetch -q --depth 1 "$url" "$sha" || git -C "$t" fetch -q "$url"
-mkdir -p "$D"; git -C "$t" archive "$sha" | tar -C "$D" -xf -; rm -rf "$t"
+prendre() {   # url sha dest
+    local t; t="$(mktemp -d)"; git init -q "$t"; git -C "$t" fetch -q --depth 1 "$1" "$2" || git -C "$t" fetch -q "$1"
+    mkdir -p "$3"; git -C "$t" archive "$2" | tar -C "$3" -xf -; rm -rf "$t"
+}
+# gr-gsm, then deps/libosmocore: built static and linked in (debian/rules). Ubuntu's libosmocore
+# (1.7) and Osmocom's (the network of the bench) share the soname libosmocoding.so.0: linked
+# against the shared ones, gr-gsm loaded BOTH generations in one process and died at import
+# (« Assert failed osmo_fsm_register(&iuup_fsm) == 0 »).
+while read -r name url sha; do
+    case "$name" in
+        gr-gsm)      prendre "$url" "$sha" "$D" ;;
+        libosmocore) prendre "$url" "$sha" "$D/deps/libosmocore"; echo 1.12.1 > "$D/deps/libosmocore/.tarball-version" ;;
+    esac
+done < "$HERE/SOURCES"
 ( cd "$D" && patch -s -p1 < "$HERE/grgsm-receiver-publish-bsic-fn.patch" )
 # grgsm_decode opens a UDP server on 4729 only to swallow its own GSMTAP; on the bench that port
 # is already listened to (the GSMTAP sink) and grgsm_decode died there: the server becomes optional.
