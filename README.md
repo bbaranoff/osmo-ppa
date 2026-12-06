@@ -52,21 +52,22 @@ them, signs them and sends them with `dput`:
 | osmo-banc-interface | osmo-banc-interface | [interface](https://github.com/bbaranoff/interface) |
 | osmo-banc-configs | osmo-banc-configs | [configs](https://github.com/bbaranoff/configs) |
 | osmocom-bb-host | osmocom-bb-host | `osmocom-bb/`: OsmocomBB at a pinned commit + the bench's patch, `make nofirmware` |
-| qosmo | qosmo, c54x-exe, grgsm-exe | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmO), [c54x_exe](https://github.com/bbaranoff/c54x_exe), [grgsm_exe](https://github.com/bbaranoff/grgsm_exE) at pinned commits |
+| qosmo | qosmo | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmO) at a pinned commit: QEMU with the Calypso machine, qosmocon |
+| c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exE) at pinned commits |
 | gr-gsm | gr-gsm | `gr-gsm/`: bkerler/gr-gsm at a pinned commit + two patches; uses Ubuntu's gnuradio 3.10.9 and gr-osmosdr; creates the Python environment /opt/GSM/env and activates it in /etc/bash.bashrc |
-| osmo-norf | osmo-norf-dsp, osmo-norf-all, osmo-norf-firmware | `osmo-norf/`: the two metapackages, `osmo-all`, five firmware images |
+| osmo-all | osmo-norf-dsp, osmo-norf-all, osmo-norf-firmware | `osmo-all/`: the two metapackages, `osmo-all`, five firmware images |
 
 Ubuntu 24.04 has libosmocore 1.7 and no libosmo-gprs: libosmocore (and libosmo-gprs, osmo-gapk
-for OsmocomBB) are in the sources of `osmocom-bb-host` and `qosmo` and linked statically, so
+for OsmocomBB) are in the sources of `osmocom-bb-host`, `qosmo` and `c54x-exe` and linked statically, so
 these packages need no Osmocom library and replace none.
 
 `osmo-norf-firmware`: layer1, trx, loader, hello_world, rssi for the Compal E88 (highram, .bin
 and .elf), taken already built from [firmware](https://github.com/bbaranoff/firmware) at the
-commit of `osmo-norf/SOURCES`; nothing is compiled. **The TI DSP ROM is in no package**:
+commit of `osmo-all/SOURCES`; nothing is compiled. **The TI DSP ROM is in no package**:
 `dspcon --dl-rom-web` fetches it when the user asks (`dspcon -h`).
 
 Not sent (they keep their `debian/`, `--only` takes them): osmo-gtk, pmos, calamares, addition.
-Gone on 2026-12-06: `no_rf` (now in interface) and `scripts` (split into the other repositories).
+The former `no_rf` and `scripts` repositories: now in interface (the `no_rf` command is there) and split into the others.
 
 Version: `<base>+git<date and time of the commit>.<commit>~noble<rev>`. Launchpad refuses a
 version it already has: `--rev 2`.

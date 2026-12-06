@@ -2,10 +2,11 @@
 # assemble.sh DEST [--fetch] - the source tree of the source package « qosmo » into DEST:
 #   qosmo (QEMU with the Calypso machine, qosmocon) at the root, with the meson subprojects QEMU
 #   would download (dtc, berkeley-softfloat-3, berkeley-testfloat-3, keycodemapdb: revisions of their .wrap);
-#   c54x_exe/ and grgsm_exe/ (they compile sources of the qosmo tree); deps/libosmocore, built
+#   deps/libosmocore, built
 #   static and linked in (Ubuntu 24.04 has libosmocore 1.7). Commits: SOURCES.
 # From the clones of $GSM_ROOT (default /opt/GSM); --fetch: from the repositories (the CI).
-# The TI DSP ROM and the firmware are NOT in it (dspcon --dl-rom-web, qosmocon --dl-l1-web).
+# The firmware is NOT in it (qosmocon --dl-l1-web, or the package osmo-norf-firmware).
+# c54x_exe (dspcon) and grgsm_exe: the source package c54x-exe (../c54x).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GSM="${GSM_ROOT:-/opt/GSM}"; D="${1:?assemble.sh DEST [--fetch]}"; FETCH=0; [ "${2:-}" = --fetch ] && FETCH=1
@@ -39,5 +40,4 @@ for w in dtc berkeley-softfloat-3 berkeley-testfloat-3 keycodemapdb; do
     [ -d "$D/subprojects/packagefiles/$w" ] && cp -r "$D/subprojects/packagefiles/$w/." "$D/subprojects/$w/"
     echo "$w $rev" >> "$D/deps/VERSIONS"
 done
-rm -f "$D"/c54x_exe/rom/calypso_dsp.{DROM,PDROM,PROM0,PROM1,PROM2,PROM3}.bin "$D"/c54x_exe/rom/*.txt   # never the ROM
 rm -rf "$D/debian"; cp -r "$HERE/debian" "$D/"

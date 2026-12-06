@@ -28,11 +28,11 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GSM="${GSM_ROOT:-/opt/GSM}"
 # [2026-12-06] what the PPA carries: four bench repositories (their own debian/), then the packages
-# assembled here: osmocom-bb (host programs, make nofirmware), qosmo (QEMU Calypso, qosmocon,
-# c54x-exe, grgsm-exe), gr-gsm (with its Python environment), osmo-norf (osmo-norf-dsp, osmo-norf-all, the osmo-all command, five prebuilt firmwares).
+# assembled here: osmocom-bb (host programs, make nofirmware), qosmo (QEMU Calypso, qosmocon), c54x (c54x-exe, grgsm-exe),
+# gr-gsm (with its Python environment), osmo-all (osmo-norf-dsp, osmo-norf-all, the osmo-all command, five prebuilt firmwares).
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
 # osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
-REPOS="operator pbx interface configs osmocom-bb qosmo gr-gsm osmo-norf"
+REPOS="operator pbx interface configs osmocom-bb qosmo c54x gr-gsm osmo-all"
 OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff
 while [ $# -gt 0 ]; do
     case "$1" in

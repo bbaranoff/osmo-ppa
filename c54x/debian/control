@@ -1,0 +1,30 @@
+Source: c54x-exe
+Section: net
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+Build-Depends: debhelper-compat (= 13), pkg-config, python3, autoconf, automake, libtool,
+ libtalloc-dev, libsctp-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/bbaranoff/c54x_exe
+Rules-Requires-Root: no
+
+Package: c54x-exe
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3, curl
+Conflicts: c54x-exe-norom
+Replaces: c54x-exe-norom
+Description: The Calypso DSP (TI C54x) emulated outside QEMU, and dspcon
+ c54x_exe runs the DSP of the Calypso on its mask ROM, frame-locked on the ARM
+ of qosmo; dspcon starts it and serves it to QEMU on /tmp/calypso_dsp.sock.
+ The TI ROM is NOT in this package and is redistributed nowhere here:
+ dspcon --dl-rom-web fetches FreeCalypso's dump when you ask (dspcon -h).
+
+Package: grgsm-exe
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Conflicts: osmo-build-grgsm-exe
+Replaces: osmo-build-grgsm-exe
+Description: The gr-gsm layer 1 of the Calypso, outside QEMU
+ grgsm_exe runs the gr-gsm flavoured layer 1 of the emulated Calypso against
+ its real inputs (the /dev/shm/calypso_* segments, the SCH stream), without
+ ARM nor firmware.

@@ -1,0 +1,41 @@
+#!/usr/bin/make -f
+# libosmocore static first (private prefix), then c54x_exe, dspcon and grgsm_exe, which
+# compile sources of the qosmo tree at the root (QEMU itself is not built here).
+P := $(CURDIR)/_deps
+export PKG_CONFIG_PATH := $(P)/lib/pkgconfig
+J := -j$(shell nproc)
+QP := /opt/GSM/qemu-install
+OPT := -O2 -g -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-sign-compare
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+override_dh_auto_test:
+override_dh_strip_nondeterminism:
+override_dh_dwz:
+
+override_dh_auto_build:
+	cd deps/libosmocore && autoreconf -fi && ./configure --prefix=$(P) --enable-static --disable-shared --with-pic \
+		--disable-doxygen --disable-pcsc --disable-libusb --disable-libmnl --disable-uring --disable-gnutls \
+		--disable-systemd-logging --disable-utilities --disable-gb --disable-external-tests \
+		&& $(MAKE) $(J) && $(MAKE) install
+	$(MAKE) -C c54x_exe clean || true
+	$(MAKE) -C c54x_exe QOSMO=$(CURDIR) CFLAGS="-O3 -g -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-sign-compare" \
+		OSMO="$$(pkg-config --static --cflags --libs libosmocoding libosmocore)" c54x_exe dspcon
+	rm -f grgsm_exe/grgsm_exe
+	$(MAKE) -C grgsm_exe QOSMO=$(CURDIR) CFLAGS="$(OPT)"
+
+override_dh_auto_install:
+	set -e; c=debian/c54x-exe; install -d $$c/opt/GSM/c54x_exe/tools $$c/opt/GSM/c54x_exe/rom $$c/usr/bin; \
+	install -m755 c54x_exe/c54x_exe c54x_exe/dspcon $$c/opt/GSM/c54x_exe/; \
+	install -m755 c54x_exe/tools/dsp_txt2bin.py $$c/opt/GSM/c54x_exe/tools/; \
+	install -m644 c54x_exe/rom/SHA256SUMS.* c54x_exe/rom/calypso_dsp.Registers.bin $$c/opt/GSM/c54x_exe/rom/; \
+	install -m755 c54x_exe/rom/fetch-rom.sh $$c/opt/GSM/c54x_exe/rom/; \
+	ln -s /opt/GSM/c54x_exe/dspcon $$c/usr/bin/dspcon; ln -s /opt/GSM/c54x_exe/c54x_exe $$c/usr/bin/c54x_exe; \
+	g=debian/grgsm-exe; install -d $$g/usr/bin; install -m755 grgsm_exe/grgsm_exe $$g/usr/bin/; \
+	! find debian/c54x-exe debian/grgsm-exe -name 'calypso_dsp.*ROM*.bin' -o -name '*dump*.txt' -o -name 'layer1*' | grep .
+
+
+override_dh_auto_clean:
+	rm -rf _deps
