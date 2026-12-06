@@ -2,51 +2,74 @@
 
 **PPA: `ppa:pl4ystore/ppa`** (Ubuntu 24.04) - <https://launchpad.net/~pl4ystore/+archive/ubuntu/ppa>
 
-## Install and run, in ten lines
+## Install and run
 
 ```sh
-sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench and the OsmocomBB host programs (this PPA)
+sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench (this PPA)
 sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
-echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list   # 2. Osmocom's own packages
-sudo apt update && sudo apt install -y osmo-banc-operator osmo-banc-no-rf osmocom-bb-host osmo-stp osmo-hlr osmo-mgw osmo-msc osmo-bsc osmo-bts-trx osmo-sip-connector asterisk git curl
-for r in qosmo c54x_exe; do sudo git clone https://github.com/bbaranoff/$r /opt/GSM/$r && sudo /opt/GSM/$r/install.sh; done   # 3. the phone: ARM (QEMU, qosmocon), DSP (dspcon)
-sudo op_norf                                       # 4. run: Osmocom, the interface, no_rf (one BTS, ARFCN 1)
-sudo dspcon --dl-rom-web                           #    the DSP; fetches the TI ROM from FreeCalypso (your choice: it is in no package)
-sudo qosmocon --dl-l1-web                          #    the ARM; fetches layer1.highram.bin/.elf from github.com/bbaranoff/firmware
-sudo mobile -c /root/.osmocom/bb/mobile.cfg        #    the phone's layers 2-3 (each of the three in its own terminal)
-telnet 127.0.0.1 4247                              #    enable, show ms (service is normal), call 1 600 (echo test)
+echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list   # 2. Osmocom's own packages (the network)
+sudo apt update && sudo apt install -y osmo-norf-all osmo-stp osmo-hlr osmo-mgw osmo-msc osmo-bsc osmo-bts-trx osmo-sip-connector asterisk
+sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); Ctrl-C when it runs
+sudo osmo-all tmux              # 4. everything, in one tmux session
+telnet 127.0.0.1 4247           #    the mobile: enable, show ms (service is normal), call 1 600 (echo test, with: osmo-all pbx)
 ```
 
-Later runs: `dspcon` and `qosmocon` alone (the ROM and the firmware are kept).
+`osmo-norf-dsp` instead of `osmo-norf-all`: the same without GNU Radio, gr-gsm and the firmware
+package (then `sudo qosmocon --dl-l1-web` once, for the firmware).
 
-State of this text (2026-12-06): the run lines are the ones that registered and placed the call
-on the bench, and both downloads were run; `osmocom-bb-host` and the bench packages install
-alone in a clean Ubuntu 24.04. The ten lines have not been replayed together on a blank machine.
+By hand, one command per terminal:
 
-Launchpad takes **source** packages and builds them itself. `ppa.sh` makes one per repository
-(each carries its own `debian/`), signs it and sends it with `dput`:
+    osmocom   interface   dspcon   qosmocon   mobile   [grgsm] [pbx] [configs]
 
-| repository | package |
-|---|---|
-| [operator](https://github.com/bbaranoff/operator) | osmo-banc-operator |
-| [pbx](https://github.com/bbaranoff/pbx) | osmo-banc-pbx |
-| [no_rf](https://github.com/bbaranoff/no_rf) | osmo-banc-no-rf |
-| [interface](https://github.com/bbaranoff/interface) | osmo-banc-interface |
-| [scripts](https://github.com/bbaranoff/scripts) | osmo-banc-scripts |
-| [configs](https://github.com/bbaranoff/configs) | osmo-banc-configs |
-| OsmocomBB (`osmocom-bb/`: pinned commits + the bench's patch) | osmocom-bb-host |
+| command | package | what |
+|---|---|---|
+| `osmocom` | osmo-banc-operator | the Osmocom network (STP, HLR, MGW, MSC, BSC, BTS), one cell, ARFCN 1 |
+| `interface` | osmo-banc-interface | the air of the bench: the bridge BTS <-> DSP, its seed, its radio (I/Q over rtl_tcp) |
+| `dspcon` | c54x-exe | the Calypso DSP (TI C54x) running its ROM |
+| `qosmocon` | qosmo | the Calypso ARM in QEMU, with the layer 1 firmware |
+| `mobile`, `ccch_scan`... | osmocom-bb-host | the phone's layers 2-3 |
+| `grgsm capture\|decode\|livemon` | osmo-banc-interface + gr-gsm | gr-gsm on the radio of the interface, as on real air |
+| `pbx` | osmo-banc-pbx | Asterisk and osmo-sip-connector |
+| `configs`, `install_configs` | osmo-banc-configs | the configurations at their places; `dpkg-reconfigure osmo-banc-configs` selects the sets |
+| `osmo-all [ccch_scan] [pbx] [grgsm] [tmux]` | osmo-norf-dsp | all of the above in one tmux session: a pane each, a window each |
 
-`osmocom-bb-host`: mobile, ccch_scan, bcch_scan, cell_log, cbch_sniff, modem, osmocon, osmoload,
-trxcon, gprsdecode, virtphy (`make nofirmware`). Ubuntu 24.04 has libosmocore 1.7 and no
-libosmo-gprs: libosmocore, libosmo-gprs and osmo-gapk are in the source and linked statically,
-so the package needs no Osmocom library and replaces none.
+State of this text (2026-12-06). Done on the bench: registration and a call to 600 with these
+programs; `grgsm capture` then `grgsm decode` on the radio (SCH and System Information read).
+Done in a blank Ubuntu 24.04 container: install of operator, pbx, interface, configs and the
+firmware package, the debconf selection of configs, a full build of gr-gsm. NOT done: the lines
+above replayed together on a blank machine; `osmo-all` with the real programs (its tmux layout
+was tried with stand-ins); a run of the packaged `qosmo`, `c54x-exe` and `gr-gsm` binaries.
 
-Not sent by default (they keep their `debian/`, `--only` takes them): osmo-gtk, pmos, calamares,
-addition, firmware. The firmware and the TI DSP ROM are in no package of the PPA: `qosmocon
---dl-l1-web` and `dspcon --dl-rom-web` fetch them when the user asks.
+## What is in the PPA
 
-Not in the PPA: what is compiled against Osmocom's own packages (qosmo, c54x_exe, gr-gsm). A PPA build has no network and cannot use Osmocom's OBS repository; those stay
-`.deb` files on the GitHub releases. The TI DSP ROM is in no package (`dspcon -h`).
+Launchpad takes **source** packages and builds them itself, without network. `ppa.sh` makes
+them, signs them and sends them with `dput`:
+
+| source | binary packages | from |
+|---|---|---|
+| osmo-banc-operator | osmo-banc-operator | [operator](https://github.com/bbaranoff/operator) (its `debian/`) |
+| osmo-banc-pbx | osmo-banc-pbx | [pbx](https://github.com/bbaranoff/pbx) |
+| osmo-banc-interface | osmo-banc-interface | [interface](https://github.com/bbaranoff/interface) |
+| osmo-banc-configs | osmo-banc-configs | [configs](https://github.com/bbaranoff/configs) |
+| osmocom-bb-host | osmocom-bb-host | `osmocom-bb/`: OsmocomBB at a pinned commit + the bench's patch, `make nofirmware` |
+| qosmo | qosmo, c54x-exe, grgsm-exe | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmO), [c54x_exe](https://github.com/bbaranoff/c54x_exe), [grgsm_exe](https://github.com/bbaranoff/grgsm_exE) at pinned commits |
+| gr-gsm | gr-gsm | `gr-gsm/`: bkerler/gr-gsm at a pinned commit + two patches; uses Ubuntu's gnuradio 3.10.9 and gr-osmosdr; creates the Python environment /opt/GSM/env and activates it in /etc/bash.bashrc |
+| osmo-norf | osmo-norf-dsp, osmo-norf-all, osmo-norf-firmware | `osmo-norf/`: the two metapackages, `osmo-all`, five firmware images |
+
+Ubuntu 24.04 has libosmocore 1.7 and no libosmo-gprs: libosmocore (and libosmo-gprs, osmo-gapk
+for OsmocomBB) are in the sources of `osmocom-bb-host` and `qosmo` and linked statically, so
+these packages need no Osmocom library and replace none.
+
+`osmo-norf-firmware`: layer1, trx, loader, hello_world, rssi for the Compal E88 (highram, .bin
+and .elf), taken already built from [firmware](https://github.com/bbaranoff/firmware) at the
+commit of `osmo-norf/SOURCES`; nothing is compiled. **The TI DSP ROM is in no package**:
+`dspcon --dl-rom-web` fetches it when the user asks (`dspcon -h`).
+
+Not sent (they keep their `debian/`, `--only` takes them): osmo-gtk, pmos, calamares, addition.
+Gone on 2026-12-06: `no_rf` (now in interface) and `scripts` (split into the other repositories).
+
+Version: `<base>+git<date and time of the commit>.<commit>~noble<rev>`. Launchpad refuses a
+version it already has: `--rev 2`.
 
 ## Once
 
@@ -71,7 +94,7 @@ is the login (`dput` sends by FTP, Launchpad checks the key).
 From GitHub: Actions > ppa > Run workflow, or
 
     gh workflow run ppa -R bbaranoff/osmo-ppa                       # everything
-    gh workflow run ppa -R bbaranoff/osmo-ppa -f only=no_rf,interface
+    gh workflow run ppa -R bbaranoff/osmo-ppa -f only=operator,interface
     gh workflow run ppa -R bbaranoff/osmo-ppa -f rev=2              # the same commit again
 
 Without the secrets the workflow still builds the source packages, unsigned, and keeps them
@@ -85,8 +108,3 @@ From the bench (repositories in /opt/GSM):
 
 Version: `0.1+git<date>.<commit>~noble<rev>`, taken from git. Launchpad refuses a version it
 already has: `--rev 2`.
-
-## Using the PPA
-
-    sudo add-apt-repository ppa:pl4ystore/ppa
-    sudo apt install osmo-banc-operator osmo-banc-no-rf osmocom-bb-host

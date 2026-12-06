@@ -3,7 +3,7 @@
 #  ppa.sh - the repositories of the GSM bench, as source packages for a Launchpad PPA (osmo-ppa)
 # =============================================================================
 #
-#  Each repository (operator, pbx, no_rf, interface, osmo-gtk, pmos, scripts, configs,
+#  Each repository (operator, pbx, interface, osmo-gtk, pmos, configs,
 #  calamares, addition, firmware) carries its debian/ (arch all, installed into
 #  /opt/GSM/<name>). Launchpad takes SOURCE packages only and builds them itself:
 #  this script makes them, signed, and uploads them.
@@ -13,7 +13,7 @@
 #                                       (unsigned: a dry run, nothing leaves the machine)
 #      ./ppa.sh --key <GPG id>          signs them with your Launchpad key
 #      ./ppa.sh --key <id> --upload ppa:<you>/<ppa>     and uploads them (dput)
-#      ./ppa.sh --only no_rf,interface  some of them
+#      ./ppa.sh --only operator,interface some of them
 #      ./ppa.sh --series noble --rev 2  another series / a re-upload of the same commit
 #
 #  Version: 0.1+git<date>.<commit>~<series><rev> - from git, debian/changelog is rewritten
