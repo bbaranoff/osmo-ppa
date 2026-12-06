@@ -81,7 +81,7 @@ for r in $REPOS; do
     maint="$(sed -n 's/^Maintainer: //p' "$src/debian/control")"
     [ -z "$(git -C "$src" status --porcelain)" ] || echo "ppa.sh : ATTENTION $r a des changements non commités : ils partent dans le paquet"
     sha="$(git -C "$src" rev-parse --short HEAD)"
-    jour="$(git -C "$src" log -1 --format=%cd --date=format:%Y%m%d)"
+    jour="$(git -C "$src" log -1 --format=%cd --date=format:%Y%m%d%H%M)"
     ver="0.1+git${jour}.${sha}~${SERIES}${REV}"
     d="$WORK/$r/$pkg-$ver"
     mkdir -p "$d"

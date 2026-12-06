@@ -52,8 +52,14 @@ interface || exit 1
 [ "$pbx" = 1 ] && { command -v pbx >/dev/null && pbx || echo "osmo-all : pbx absent ou en échec" >&2; }
 mkdir -p "$LOGS"; NOMS=()
 # one window per program, and the window « global »: every one of them in its pane, side by side
-tmux new-session -d -s "$S" -n global "tail -n 30 -F ${INTERFACE_RUN:-/tmp/interface}/pont.log"
-tmux select-pane -t "$S:global.0" -T interface
+# the window « global »: one pane per program - osmocom, interface, dspcon, qosmocon, mobile...
+tmux new-session -d -s "$S" -n global "journalctl -n 20 -f -u osmo-stp -u osmo-hlr -u osmo-mgw -u osmo-msc -u osmo-bsc -u osmo-bts-trx"
+tmux select-pane -t "$S:global.0" -T osmocom
+TITRES=(osmocom)
+panneau() {   # TITLE COMMAND: one more pane in the window « global »
+    tmux split-window -d -t "$S:global" "$2"; tmux select-layout -t "$S:global" tiled >/dev/null; TITRES+=("$1")
+}
+panneau interface "tail -n 30 -F ${INTERFACE_RUN:-/tmp/interface}/pont.log"
 fenetre dspcon dspcon
 # qosmocon waits for the DSP's shared memory, the mobile for the layer 2 socket of qosmocon
 fenetre qosmocon "for i in \$(seq 100); do [ -e /dev/shm/calypso_api_ram ] && break; sleep 0.2; done; qosmocon"
@@ -61,14 +67,12 @@ attente="for i in \$(seq 300); do [ -S /tmp/osmocom_l2 ] && break; sleep 0.2; do
 if [ "$l23" = mobile ]; then fenetre mobile "$attente; mobile -c $MOBILE_CFG"
 else fenetre ccch_scan "$attente; ccch_scan -a ${OSMO_ALL_ARFCN:-1} -i 127.0.0.1"; fi
 [ "$grgsm" = 1 ] && fenetre grgsm "sleep 5; grgsm livemon"
-for n in "${NOMS[@]}"; do
-    tmux split-window -d -t "$S:global" "tail -n 30 -F $LOGS/$n.log"
-    tmux select-layout -t "$S:global" tiled >/dev/null
-done
-i=1; for n in "${NOMS[@]}"; do tmux select-pane -t "$S:global.$i" -T "$n"; i=$((i+1)); done
+for n in "${NOMS[@]}"; do panneau "$n" "tail -n 30 -F $LOGS/$n.log"; done
+[ "$pbx" = 1 ] && panneau pbx "journalctl -n 20 -f -u asterisk -u osmo-sip-connector"
+i=0; for n in "${TITRES[@]}"; do tmux select-pane -t "$S:global.$i" -T "$n"; i=$((i+1)); done
 tmux set-option -t "$S" pane-border-status top >/dev/null; tmux set-option -t "$S" pane-border-format " #{pane_title} " >/dev/null
 tmux select-window -t "$S:global"
-echo "osmo-all : session tmux $S - fenêtre global (tous, en panneaux), puis une fenêtre chacun : ${NOMS[*]} ; le réseau : tmux attach -t ${TMUX_SESSION:-calypso}"
+echo "osmo-all : session tmux $S - fenêtre global (un panneau chacun : ${TITRES[*]}), puis une fenêtre par programme : ${NOMS[*]} ; le réseau : tmux attach -t ${TMUX_SESSION:-calypso}"
 [ "$l23" = mobile ] && echo "osmo-all : le mobile : telnet 127.0.0.1 4247"
 echo "osmo-all : journaux $LOGS/*.log ; rejoindre : osmo-all attach ; arrêt : osmo-all stop"
 [ "$attach" = 1 ] && [ -t 1 ] && exec tmux attach -t "$S"
