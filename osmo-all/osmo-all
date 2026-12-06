@@ -14,8 +14,8 @@
 #
 # One tmux session (osmo-all): a window per program, and the window « global » with all of
 # them in panes. By hand, the same thing, one command per terminal.
-# The TI DSP ROM is in no package: dspcon --dl-rom-web once, before. The firmware: the package
-# osmo-firmware (with osmo-dsp and osmo-all).
+# In no package, once, before: the TI DSP ROM (dspcon --dl-rom-web) and the layer 1 firmware
+# (qosmocon --dl-l1-web: taken in https://github.com/bbaranoff/firmware).
 set -uo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 S="${OSMO_ALL_SESSION:-osmo-all}"

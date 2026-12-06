@@ -11,11 +11,12 @@ sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/shar
 echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list   # 2. Osmocom's own packages (the network)
 sudo apt update && sudo apt install -y osmo-all      # or osmo-dsp: without GNU Radio, gr-osmosdr, gr-gsm
 sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); Ctrl-C when it runs
+sudo qosmocon --dl-l1-web       #    once: the layer 1 firmware, from https://github.com/bbaranoff/firmware (board/compal_e88/layer1.highram.bin and .elf, into /opt/GSM/firmware); Ctrl-C when it runs
 sudo osmo-all tmux              # 4. everything, in one tmux session
 telnet 127.0.0.1 4247           #    the mobile: enable, show ms (service is normal), call 1 600 (echo test, with: osmo-all pbx)
 ```
 
-Two choices, apt does the rest (programs, firmware images, configurations rendered at their places):
+Two choices, apt does the rest (programs, configurations rendered at their places):
 
 | `sudo apt install osmo-all` | everything: the bench, GNU Radio, gr-osmosdr, gr-gsm |
 |---|---|
@@ -42,8 +43,7 @@ By hand, one command per terminal:
 
 State of this text (2026-12-06). Done on the bench: registration and a call to 600 with these
 programs; `grgsm capture` then `grgsm decode` on the radio (SCH and System Information read).
-Done in a blank Ubuntu 24.04 container: install of operator, pbx, interface and the
-firmware package, a full build of gr-gsm. On a GitHub Ubuntu 24.04 runner: operator installs its
+Done in a blank Ubuntu 24.04 container: install of operator, pbx, interface, a full build of gr-gsm. On a GitHub Ubuntu 24.04 runner: operator installs its
 configurations rendered (no raw template), and keeps them when Asterisk is installed after. NOT done: the lines
 above replayed together on a blank machine; `osmo-all` with the real programs (its tmux layout
 was tried with stand-ins); a run of the packaged `qosmo`, `c54x-exe` and `gr-gsm` binaries.
@@ -62,16 +62,17 @@ them, signs them and sends them with `dput`:
 | qosmo | qosmo | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmO) at a pinned commit: QEMU with the Calypso machine, qosmocon |
 | c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exE) at pinned commits |
 | gr-gsm | gr-gsm | `gr-gsm/`: bkerler/gr-gsm at a pinned commit + two patches; uses Ubuntu's gnuradio 3.10.9 and gr-osmosdr; creates the Python environment /opt/GSM/env and activates it in /etc/bash.bashrc |
-| osmo-all | osmo-dsp, osmo-all, osmo-firmware | `osmo-all/`: the two metapackages, `osmo-all`, five firmware images |
+| osmo-all | osmo-all, osmo-dsp | `osmo-all/`: the two metapackages and the `osmo-all` command |
 
 Ubuntu 24.04 has libosmocore 1.7 and no libosmo-gprs: libosmocore (and libosmo-gprs, osmo-gapk
 for OsmocomBB) are in the sources of `osmocom-bb-host`, `qosmo` and `c54x-exe` and linked statically, so
 these packages need no Osmocom library and replace none.
 
-`osmo-firmware`: layer1, trx, loader, hello_world, rssi for the Compal E88 (highram, .bin
-and .elf), taken already built from [firmware](https://github.com/bbaranoff/firmware) at the
-commit of `osmo-all/SOURCES`; nothing is compiled. **The TI DSP ROM is in no package**:
-`dspcon --dl-rom-web` fetches it when the user asks (`dspcon -h`).
+**The firmware and the TI DSP ROM are in no package.** `qosmocon --dl-l1-web` takes the layer 1
+(`layer1.highram.bin` and `.elf`, Compal E88) in the
+[firmware](https://github.com/bbaranoff/firmware) repository and puts it in
+/opt/GSM/firmware/board/compal_e88, where qosmocon looks for it (`qosmocon -h`).
+`dspcon --dl-rom-web` fetches the ROM when the user asks (`dspcon -h`).
 
 Not sent (they keep their `debian/`, `--only` takes them): osmo-gtk, pmos, calamares, addition.
 The former `no_rf` and `scripts` repositories: now in interface (the `no_rf` command is there) and split into the others.

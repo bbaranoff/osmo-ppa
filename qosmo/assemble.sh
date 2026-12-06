@@ -5,7 +5,7 @@
 #   deps/libosmocore, built
 #   static and linked in (Ubuntu 24.04 has libosmocore 1.7). Commits: SOURCES.
 # From the clones of $GSM_ROOT (default /opt/GSM); --fetch: from the repositories (the CI).
-# The firmware is NOT in it (qosmocon --dl-l1-web, or the package osmo-firmware).
+# The firmware is NOT in it (qosmocon --dl-l1-web takes it in github.com/bbaranoff/firmware).
 # c54x_exe (dspcon) and grgsm_exe: the source package c54x-exe (../c54x).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
