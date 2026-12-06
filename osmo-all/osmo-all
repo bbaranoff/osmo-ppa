@@ -1,9 +1,9 @@
 #!/bin/bash
 # osmo-all - the whole bench, started in one tmux session (2026-12-06).
 #
-#   osmo-all [ccch_scan] [pbx] [grgsm] [tmux]     osmocom interface dspcon qosmocon mobile | [ccch_scan] [pbx] [grgsm] [tmux]
+#   osmo-all [ccch_scan] [pbx] [grgsm] [tmux]     interface osmocom dspcon qosmocon mobile | [ccch_scan] [pbx] [grgsm] [tmux]
 #
-#       always:     osmocom, interface, dspcon, qosmocon, then mobile
+#       always:     interface, osmocom, dspcon, qosmocon, then mobile
 #       ccch_scan   ccch_scan INSTEAD of mobile (both take the layer 2 socket of qosmocon)
 #       pbx         also Asterisk and osmo-sip-connector (calls to 600, SIP)
 #       grgsm       also grgsm livemon on the radio of the interface
@@ -34,7 +34,7 @@ case "${1:-}" in
     attach) exec tmux attach -t "$S" ;;
     stop)   tmux kill-session -t "$S" 2>/dev/null && echo "osmo-all : session $S fermée (mobile, qosmocon, dspcon)"
             command -v pbx >/dev/null && pbx status >/dev/null 2>&1 && pbx stop
-            interface stop; osmocom stop; exit 0 ;;
+            osmocom stop; interface stop; exit 0 ;;
     status) osmocom status; interface status; command -v pbx >/dev/null && pbx status
             if tmux has-session -t "$S" 2>/dev/null; then echo "osmo-all : session $S :"; tmux list-windows -t "$S" -F '  #{window_name}  #{pane_current_command}#{?pane_dead, (terminé),}'
             else echo "osmo-all : pas de session $S"; fi; exit 0 ;;
@@ -44,11 +44,12 @@ for a in "$@"; do case "$a" in
     pbx|--pbx) pbx=1 ;; grgsm|--grgsm) grgsm=1 ;; ccch_scan|--ccch_scan) l23=ccch_scan ;; mobile) l23=mobile ;;
     tmux|--tmux|--attach) attach=1 ;; --no-attach) attach=0 ;; start|osmocom|interface|dspcon|qosmocon) ;;
     *) echo "osmo-all : « $a » inconnu (ccch_scan, pbx, grgsm, tmux ; --help)" >&2; exit 2 ;; esac; done
-role "osmo-all : tout le banc dans un tmux - osmocom, interface, dspcon, qosmocon, $l23"
+role "osmo-all : tout le banc dans un tmux - interface, osmocom, dspcon, qosmocon, $l23"
 besoin tmux osmocom interface dspcon qosmocon "$l23"
 tmux has-session -t "$S" 2>/dev/null && { echo "osmo-all : session $S déjà là (osmo-all attach, osmo-all stop)" >&2; exit 1; }
-osmocom || exit 1
+# interface first: it is the transceiver of osmo-bts-trx, the BTS of osmocom does not start without it
 interface || exit 1
+osmocom || exit 1
 [ "$pbx" = 1 ] && { command -v pbx >/dev/null && pbx || echo "osmo-all : pbx absent ou en échec" >&2; }
 mkdir -p "$LOGS"; NOMS=()
 # one window per program, and the window « global »: every one of them in its pane, side by side

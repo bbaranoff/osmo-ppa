@@ -27,7 +27,7 @@ gives it Osmocom's repository).
 
 By hand, one command per terminal:
 
-    osmocom   interface   dspcon   qosmocon   mobile   [grgsm] [pbx]
+    interface   osmocom   dspcon   qosmocon   mobile   [grgsm] [pbx]
 
 | command | package | what |
 |---|---|---|
