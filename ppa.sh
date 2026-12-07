@@ -15,6 +15,13 @@
 #      ./ppa.sh --key <id> --upload ppa:<you>/<ppa>     and uploads them (dput)
 #      ./ppa.sh --only operator,interface some of them
 #      ./ppa.sh --series noble --rev 2  another series / a re-upload of the same commit
+#      ./ppa.sh --binary --suffix +local1 --out DIR
+#                                       BINARY packages (.deb, unsigned) instead, for this machine
+#                                       (operator-full install git); the build dependencies must be
+#                                       installed. --suffix: appended to the version, so that a local
+#                                       build passes before the PPA's for the same commit
+#      ./ppa.sh --fetch                 the packages assembled here take their pinned sources from
+#                                       the network (as --clone does), the bench repositories from /opt/GSM
 #
 #  Version: 0.1+git<date>.<commit>~<series><rev> - from git, debian/changelog is rewritten
 #  in the copy that is built (the repository is not touched). An upload of a version
@@ -32,8 +39,10 @@ GSM="${GSM_ROOT:-/opt/GSM}"
 # gr-gsm (with its Python environment), osmo-all (osmo-dsp, osmo-all, the osmo-all command).
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
 # osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
-REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm osmo-all"
-OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff
+# operator-full (osmo-operator-full, the operator-full command): the metapackage of the migration of
+# osmo-operator to independent packages (operator-full/MIGRATION.md).
+REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm osmo-all operator-full"
+OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff; BINARY=0; SUFFIX=""; FETCH=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --key)    KEY="${2:?}"; shift ;;
@@ -42,13 +51,18 @@ while [ $# -gt 0 ]; do
         --series) SERIES="${2:?}"; shift ;;
         --rev)    REV="${2:?}"; shift ;;
         --out)    OUT="${2:?}"; shift ;;
-        --clone)  CLONE=1 ;;
+        --clone)  CLONE=1; FETCH=1 ;;
+        --fetch)  FETCH=1 ;;
+        --binary) BINARY=1 ;;
+        --suffix) SUFFIX="${2:?}"; shift ;;
         --owner)  OWNER="${2:?}"; shift ;;
-        -h|--help) sed -n '2,26p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,33p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
         *) echo "option inconnue : $1 (--help)" >&2; exit 2 ;;
     esac
     shift
 done
+[ "$BINARY" = 1 ] && [ -n "$PPA$KEY" ] && { echo "ppa.sh : --binary fait des paquets pour cette machine : ni --key ni --upload (Launchpad ne prend que des paquets source)" >&2; exit 2; }
+[[ "$SUFFIX" =~ ^[A-Za-z0-9.+~]*$ ]] || { echo "ppa.sh : --suffix : lettres, chiffres, . + ~ seulement" >&2; exit 2; }
 [ -n "$PPA" ] && [ -z "$KEY" ] && { echo "ppa.sh : --upload demande --key (Launchpad refuse un envoi non signé)" >&2; exit 2; }
 case "$PPA" in ''|ppa:*/*) ;; *) echo "ppa.sh : --upload ppa:<identifiant>/<nom du ppa>" >&2; exit 2 ;; esac
 for t in dpkg-buildpackage dh git; do command -v "$t" >/dev/null || { echo "outil manquant : $t (apt install dpkg-dev debhelper git)" >&2; exit 1; }; done
@@ -70,9 +84,9 @@ for r in $REPOS; do
         pkg="$(sed -n 's/^Source: //p' "$HERE/$r/debian/control")"; maint="$(sed -n 's/^Maintainer: //p' "$HERE/$r/debian/control")"
         sha="$(sed -n '1s/^[^ ]* [^ ]* \(.......\).*/\1/p' "$HERE/$r/SOURCES" 2>/dev/null || true)"; [ -n "$sha" ] || sha="$(git -C "$HERE" log -1 --format=%h -- "$r")"; [ -n "$sha" ] || sha=local
         jour="$(git -C "$HERE" log -1 --format=%cd --date=format:%Y%m%d%H%M -- "$r")"; [ -n "$jour" ] || jour="$(date +%Y%m%d%H%M)"
-        ver="$(cat "$HERE/$r/VERSION")+git${jour}.${sha}~${SERIES}${REV}"
+        ver="$(cat "$HERE/$r/VERSION")+git${jour}.${sha}~${SERIES}${REV}${SUFFIX}"
         d="$WORK/$r/$pkg-$ver"; mkdir -p "$WORK/$r"
-        if [ "$CLONE" = 1 ]; then "$HERE/$r/assemble.sh" "$d" --fetch; else "$HERE/$r/assemble.sh" "$d"; fi
+        if [ "$FETCH" = 1 ]; then "$HERE/$r/assemble.sh" "$d" --fetch; else "$HERE/$r/assemble.sh" "$d"; fi
         sujet="$r $sha (osmo-ppa/$r)"
     else
     src="$GSM/$r"
@@ -82,7 +96,7 @@ for r in $REPOS; do
     [ -z "$(git -C "$src" status --porcelain)" ] || echo "ppa.sh : ATTENTION $r a des changements non commités : ils partent dans le paquet"
     sha="$(git -C "$src" rev-parse --short HEAD)"
     jour="$(git -C "$src" log -1 --format=%cd --date=format:%Y%m%d%H%M)"
-    ver="0.1+git${jour}.${sha}~${SERIES}${REV}"
+    ver="0.1+git${jour}.${sha}~${SERIES}${REV}${SUFFIX}"
     d="$WORK/$r/$pkg-$ver"
     mkdir -p "$d"
     tar -C "$src" --exclude=./.git --exclude=./dist -cf - . | tar -C "$d" -xf -
@@ -95,6 +109,14 @@ $pkg ($ver) $SERIES; urgency=medium
 
  -- $maint  $(date -R)
 EOF
+    if [ "$BINARY" = 1 ]; then
+        # the .deb of this machine: build dependencies checked (no -d), nothing signed
+        ( cd "$d" && dpkg-buildpackage -b -us -uc > "$WORK/$r.log" 2>&1 ) \
+            || { echo "ppa.sh : $r : la construction des paquets binaires a échoué (dépendances de construction : apt-get build-dep $d)" >&2; tail -15 "$WORK/$r.log" >&2; exit 1; }
+        cp "$WORK/$r"/*.deb "$OUT"/
+        for b in "$WORK/$r"/*.deb; do printf '  %-22s %s\n' "$(dpkg-deb -f "$b" Package)" "$(basename "$b")"; done
+        continue
+    fi
     if [ -n "$KEY" ]; then sig=(-k"$KEY"); else sig=(-us -uc); fi
     ( cd "$d" && dpkg-buildpackage -S -sa -d "${sig[@]}" > "$WORK/$r.log" 2>&1 ) \
         || { echo "ppa.sh : $r : la construction du paquet source a échoué" >&2; tail -15 "$WORK/$r.log" >&2; exit 1; }
@@ -102,6 +124,8 @@ EOF
     faits+=("$OUT/${pkg}_${ver}_source.changes")
     printf '  %-22s %s\n' "$pkg" "$ver"
 done
+
+[ "$BINARY" = 1 ] && { echo "paquets binaires dans $OUT (non signés, pour cette machine : apt install ./*.deb)"; exit 0; }
 
 if [ -z "$PPA" ]; then
     echo "paquets source dans $OUT ($([ -n "$KEY" ] && echo "signés $KEY" || echo "NON signés : --key <id GPG>"))"

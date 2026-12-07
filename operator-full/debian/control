@@ -1,0 +1,39 @@
+Source: osmo-operator-full
+Section: metapackages
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+# Build-Depends: rewritten by assemble.sh with the union of the Build-Depends of the modules of
+# the core (CORE), read in their own debian/control, so that « sudo apt build-dep osmo-operator-full »
+# prepares the machine to compile all of them in one command. Compiling only: they are not in
+# the Depends, an « apt install osmo-operator-full » does not take them.
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/bbaranoff/osmo-ppa
+Rules-Requires-Root: no
+
+Package: osmo-operator-full
+Architecture: all
+Depends: ${misc:Depends},
+ tmux,
+ osmo-banc-operator,
+ osmo-banc-pbx,
+ osmo-banc-interface,
+ osmocom-bb-host,
+ qosmo,
+ c54x-exe
+Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk
+Description: The GSM bench of osmo-operator, as independent packages (the core)
+ The metapackage of the migration of osmo-operator to independent packages:
+ one dependency per module, each one built from its own repository. This first
+ version holds the core, the same modules as osmo-dsp: the network launcher
+ (osmocom), the PBX templates (pbx), the air of the bench (interface), the
+ OsmocomBB host programs (mobile...), QEMU with the Calypso machine and
+ qosmocon, the emulated C54x DSP (dspcon). It can be installed alongside
+ osmo-dsp and osmo-all.
+ .
+ The operator-full command installs the same set three ways: from the PPA
+ (apt), from the git repositories (built here with osmo-ppa's ppa.sh), or
+ from the source packages of the PPA (apt source, built here); and says
+ which module is installed, at which version, from where.
+ The Osmocom network services are recommended: they come from Osmocom's own
+ repository (see the README of osmo-ppa).
