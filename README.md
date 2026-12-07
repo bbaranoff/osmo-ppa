@@ -7,7 +7,7 @@
 ```sh
 sudo apt install -y curl                                                       # 0. Ubuntu 24.04 does not ship curl (used by step 3)
 sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench (this PPA)
-sudo apt install -y osmo-banc-repo                   # 2. Osmocom's own repository (the network): its list and its key, in the package
+sudo apt update && sudo apt install -y osmo-banc-repo   # 2. Osmocom's own repository (the network): its list and its key, in the package
 sudo apt update && sudo apt install -y osmo-all      # or osmo-dsp: without GNU Radio, gr-osmosdr, gr-gsm
 sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); Ctrl-C when it runs
 sudo qosmocon --dl-l1-web       #    once: the layer 1 firmware, from https://github.com/bbaranoff/firmware (board/compal_e88/layer1.highram.bin and .elf, into /opt/GSM/firmware); Ctrl-C when it runs
@@ -64,7 +64,7 @@ them, signs them and sends them with `dput`:
 | qosmo | qosmo | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmo) at a pinned commit: QEMU with the Calypso machine, qosmocon |
 | c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exe) at pinned commits |
 | gr-gsm | gr-gsm | `gr-gsm/`: bkerler/gr-gsm at a pinned commit + three patches (BSIC/FN published by the receiver, grgsm_decode's optional UDP server, grgsm_livemon's `--args` reaching the osmosdr source); uses Ubuntu's gnuradio 3.10.9 and gr-osmosdr; creates the Python environment /opt/GSM/env and activates it in /etc/bash.bashrc |
-| osmo-all | osmo-all, osmo-dsp | `osmo-all/`: the two metapackages and the `osmo-all` command |
+| osmo-all | osmo-all, osmo-dsp, osmo-banc-repo | `osmo-all/`: the two metapackages, the `osmo-all` command and osmo-banc-repo (Osmocom's repository: `repo/osmocom.list` and its key `repo/osmocom.asc`, expires 2027-12-31) |
 | osmo-operator-full | osmo-operator-full | `operator-full/`: the metapackage of the migration (one dependency per module of the core, `CORE`) and the `operator-full` command; its Build-Depends are the union of its modules' |
 
 Ubuntu 24.04 has libosmocore 1.7 and no libosmo-gprs: libosmocore (and libosmo-gprs, osmo-gapk
