@@ -1,0 +1,14 @@
+# osmo-banc-sound - a live microphone for the GSM bench (banc-son; user service osmo-banc-sound).
+# After a change: systemctl --user restart osmo-banc-sound (in your desktop session)
+#
+# A recording of the bench on an input that gives only zeros (headset jack with no headset) is
+# moved to an input that has a signal, which becomes the default input.
+
+# 0: the service does nothing
+BANC_SON=1
+# recordings of the bench (application or media name, regular expression)
+BANC_SON_APPS=parec|gapk|osmo|Loopback
+# volume given to the new input when it was at 90 % or more (built-in microphones clip at 100 %); empty: never
+BANC_SON_VOLUME=40%
+# seconds between two checks
+BANC_SON_PERIODE=5

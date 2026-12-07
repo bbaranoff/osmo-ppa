@@ -1,0 +1,154 @@
+#!/usr/bin/python3
+# banc-son - a LIVE microphone for the GSM bench (2026-12-07).
+#
+#   banc-son            once: check the inputs the bench records, repair, report
+#   banc-son etat       the report only (changes nothing)
+#   banc-son veille     the user service (osmo-banc-sound.service, in the desktop session): every
+#                       BANC_SON_PERIODE s, the same check
+#
+# WHY. The voice of the bench records "the default input" (pont.vsp_audio: parec @DEFAULT_SOURCE@;
+# gapk; the loopback to gsm_mic). On a laptop that default is often the HEADSET jack microphone:
+# with no headset plugged in it delivers exact zeros, the DSP codes silence and the other end hears
+# nothing, while the built-in microphone works and nobody listens to it.
+#
+# WHAT. A recording of the bench (BANC_SON_APPS) on a hardware input that delivers exact zeros for
+# BANC_SON_SONDE s is moved to the first other hardware input that delivers a signal; that input
+# becomes the default (the next start of the voice takes it); its volume is brought down to
+# BANC_SON_VOLUME if it was at 90 % or more (at 100 % a built-in microphone clips at 32767).
+# A MUTED input is never judged dead (the mute is the user's choice). A real microphone, even in a
+# silent room, is never exact zero: only a dead input is moved away from.
+#
+# Settings (environment, or /etc/default/osmo-banc-sound for the service):
+#   BANC_SON=1               0: the service does nothing
+#   BANC_SON_APPS=parec|gapk|osmo|Loopback   recordings of the bench (application or media name)
+#   BANC_SON_VOLUME=40%      volume given to the new input when it was at 90 % or more ("" = never)
+#   BANC_SON_PERIODE=5       seconds between two checks (veille)
+#   BANC_SON_SONDE=0.6       seconds recorded to judge an input
+import os, re, struct, subprocess, sys, time
+
+E = os.environ
+ACTIF   = E.get("BANC_SON", "1").strip() != "0"
+APPS    = re.compile(E.get("BANC_SON_APPS", "").strip() or r"parec|gapk|osmo|Loopback", re.I)
+VOLUME  = E.get("BANC_SON_VOLUME", "40%").strip()
+PERIODE = float(E.get("BANC_SON_PERIODE", "5") or 5)
+SONDE   = float(E.get("BANC_SON_SONDE", "0.6") or 0.6)
+
+def dire(*a):
+    print("banc-son :", *a, flush=True)
+
+def pactl(*a):
+    r = subprocess.run(["pactl", *a], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+def serveur():
+    """Under sudo or from root: the sound server of the desktop session."""
+    if pactl("info"): return True
+    for s in [f"/run/user/{E.get('SUDO_UID', '')}/pulse/native"] + \
+             [f"/run/user/{d}/pulse/native" for d in sorted(os.listdir("/run/user")) if d.isdigit()] if os.path.isdir("/run/user") else []:
+        if os.path.exists(s):
+            E["PULSE_SERVER"] = f"unix:{s}"
+            if pactl("info"): return True
+    return False
+
+def sources():
+    """{index: name} of the hardware inputs (no monitor)."""
+    d = {}
+    for l in pactl("list", "short", "sources").splitlines():
+        c = l.split("\t")
+        if len(c) > 1 and c[1].startswith("alsa_input") and not c[1].endswith(".monitor"):
+            d[c[0]] = c[1]
+    return d
+
+def enregistrements():
+    """[(id, source index, name)] of the recordings in progress."""
+    res, cur = [], None
+    for l in pactl("list", "source-outputs").splitlines():
+        m = re.match(r"^\S.*#(\d+)\s*$", l)
+        if m:
+            cur = {"id": m.group(1), "src": None, "nom": ""}; res.append(cur); continue
+        if cur is None: continue
+        s = l.strip()
+        m = re.match(r"^(Source|Source :)\s*:?\s*(\d+)$", s)
+        if m: cur["src"] = m.group(2)
+        m = re.match(r'^(application\.name|media\.name) = "(.*)"$', s)
+        if m: cur["nom"] += m.group(2) + " "
+    return [(r["id"], r["src"], r["nom"].strip()) for r in res if r["src"] is not None]
+
+def muet(nom):
+    return re.search(r":\s*(yes|oui)\b", pactl("get-source-mute", nom), re.I) is not None
+
+def volume_pc(nom):
+    v = re.findall(r"(\d+)%", pactl("get-source-volume", nom))
+    return max(int(x) for x in v) if v else None
+
+def niveau(nom):
+    """(samples, max |x|) of SONDE s recorded from the input; None when it could not be read."""
+    try:
+        p = subprocess.run(["timeout", "-s", "INT", str(SONDE + 0.3), "parec", f"--device={nom}", "--latency-msec=20",
+                            "--format=s16le", "--rate=8000", "--channels=1", "--raw"], capture_output=True)
+    except OSError:
+        return None
+    d = p.stdout[int(8000 * 2 * 0.1):]                 # the first 100 ms (stream start) skipped
+    n = len(d) // 2
+    if n < 400: return None
+    return n, max(abs(x) for x in struct.unpack(f"<{n}h", d[:2 * n]))
+
+def vivant(nom):
+    if muet(nom): return None                           # user's choice: not judged
+    r = niveau(nom)
+    return None if r is None else r[1] > 0
+
+def passe(reparer=True, rapport=True):
+    srcs = sources()
+    if not srcs:
+        dire("aucune entree materielle"); return 1
+    defaut = pactl("get-default-source").strip()
+    etats = {}
+    def etat(nom):
+        if nom not in etats: etats[nom] = vivant(nom)
+        return etats[nom]
+    for idx, nom in (srcs.items() if rapport else ()):
+        e = etat(nom)
+        print(f"  {'*' if nom == defaut else ' '} {nom:<62} "
+              f"{'muette' if e is None and muet(nom) else 'illisible' if e is None else 'signal' if e else 'ZEROS (morte)'}"
+              f"  vol {volume_pc(nom)} %")
+    for sid, src, nom in enregistrements():
+        if not APPS.search(nom) or src not in srcs: continue
+        cible = srcs[src]
+        if etat(cible) is not False:
+            if rapport: print(f"    enregistrement #{sid} ({nom}) <- {cible} : ok"); continue
+        autre = next((n for n in srcs.values() if n != cible and etat(n)), None)
+        if not autre:
+            dire(f"#{sid} ({nom}) enregistre {cible}, qui ne donne que des zeros, et aucune autre entree n'a de signal "
+                 f"(micro coupe dans les reglages ? casque a brancher ?)"); continue
+        if not reparer:
+            dire(f"#{sid} ({nom}) enregistre {cible} (zeros) : banc-son le passerait sur {autre}"); continue
+        pactl("move-source-output", sid, autre)
+        pactl("set-default-source", autre)
+        v = volume_pc(autre)
+        if VOLUME and v is not None and v >= 90:
+            pactl("set-source-volume", autre, VOLUME)
+        dire(f"#{sid} ({nom}) : {cible} ne donne que des zeros -> {autre} (entree par defaut"
+             f"{', volume ' + VOLUME if VOLUME and v is not None and v >= 90 else ''})")
+    return 0
+
+def main():
+    a = sys.argv[1] if len(sys.argv) > 1 else ""
+    if a in ("-h", "--help"):
+        with open(__file__) as f:
+            for l in f.readlines()[1:28]: print(l[2:].rstrip())
+        return 0
+    if not serveur():
+        dire("aucun serveur de son joignable (PulseAudio/PipeWire ; PULSE_SERVER=...)"); return 1
+    if a == "etat": return passe(reparer=False)
+    if a == "": return passe()
+    if a == "veille":
+        if not ACTIF: dire("BANC_SON=0 : rien a faire"); return 0
+        dire(f"veille : toutes les {PERIODE:g} s, les enregistrements du banc ({APPS.pattern}) sur une entree morte")
+        while True:
+            passe(rapport=False)              # probes only what the bench records
+            time.sleep(PERIODE)
+    dire(f"commande inconnue : {a} (--help)"); return 2
+
+if __name__ == "__main__":
+    sys.exit(main())

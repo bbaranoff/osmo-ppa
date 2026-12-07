@@ -1,0 +1,15 @@
+[Unit]
+Description=GSM bench: a live microphone (moves the bench's recording off an input that gives only zeros)
+Documentation=file:/usr/share/doc/osmo-banc-sound/README.md
+After=pipewire-pulse.service pulseaudio.service
+Wants=pipewire-pulse.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/osmo-banc-sound
+ExecStart=/usr/bin/banc-son veille
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

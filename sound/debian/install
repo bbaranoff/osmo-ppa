@@ -1,0 +1,3 @@
+bin/banc-son usr/bin/
+default/osmo-banc-sound etc/default/
+systemd/osmo-banc-sound.service usr/lib/systemd/user/

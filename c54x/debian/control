@@ -11,6 +11,7 @@ Rules-Requires-Root: no
 Package: c54x-exe
 Architecture: amd64 arm64
 Depends: ${shlibs:Depends}, ${misc:Depends}, python3, curl
+Recommends: osmo-banc-perf
 Conflicts: c54x-exe-norom
 Replaces: c54x-exe-norom
 Description: The Calypso DSP (TI C54x) emulated outside QEMU, and dspcon
@@ -18,6 +19,10 @@ Description: The Calypso DSP (TI C54x) emulated outside QEMU, and dspcon
  of qosmo; dspcon starts it and serves it to QEMU on /tmp/calypso_dsp.sock.
  The TI ROM is NOT in this package and is redistributed nowhere here:
  dspcon --dl-rom-web fetches FreeCalypso's dump when you ask (dspcon -h).
+ .
+ Recommended with it, osmo-banc-perf (banc-rt) puts the DSP, QEMU and the bridge
+ in SCHED_RR: in lockstep against the BTS, a DSP left at nice 0 misses frames
+ under load and the speech crackles.
 
 Package: grgsm-exe
 Architecture: amd64 arm64

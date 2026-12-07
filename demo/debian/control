@@ -1,0 +1,22 @@
+Source: osmo-banc-demo
+Section: net
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/bbaranoff/osmo-ppa
+Rules-Requires-Root: no
+
+Package: osmo-banc-demo
+Architecture: all
+Depends: ${misc:Depends}, bash, osmo-dsp, asciinema, tmux, figlet, iproute2,
+ inetutils-telnet | telnet
+Description: GSM bench: the demo, from the install to a call to 600, recorded with asciinema
+ The demo command plays the whole GSM bench live in tmux and records it with
+ asciinema: a plain up-to-date Ubuntu (apt update, apt upgrade, os-release,
+ uname, date), apt install osmo-dsp, the DSP ROM and the layer 1 fetched, the
+ bench started (Osmocom network, air, emulated C54x DSP, QEMU Calypso, mobile,
+ Asterisk), then telnet to the mobile and a call to 600 (Asterisk's echo).
+ Made for a large room: a small locked grid (70x20) so that every character is
+ huge once projected, full-screen titles, one program at a time.
+ demo --rejouer replays the recording for the projector.

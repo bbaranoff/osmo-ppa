@@ -1,0 +1,20 @@
+Source: osmo-banc-sound
+Section: sound
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/bbaranoff/osmo-ppa
+Rules-Requires-Root: no
+
+Package: osmo-banc-sound
+Architecture: all
+Depends: ${misc:Depends}, python3, pulseaudio-utils, coreutils
+Description: GSM bench: a live microphone for the voice of the emulated phone
+ The voice of the bench records the default input. On a laptop that default is
+ often the headset jack: with no headset plugged in it gives only zeros, the DSP
+ codes silence and the other end hears nothing. banc-son and its user service
+ (osmo-banc-sound, in the desktop session) move the bench's recording to an
+ input that has a signal, make it the default input, and bring a built-in
+ microphone at 100 % (which clips) down to 40 %. A muted input is left alone.
+ banc-son etat: the report, changing nothing.

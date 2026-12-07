@@ -37,12 +37,13 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GSM="${GSM_ROOT:-/opt/GSM}"
 # [2026-12-06] what the PPA carries: four bench repositories (their own debian/), then the packages
 # assembled here: osmocom-bb (host programs, make nofirmware), qosmo (QEMU Calypso, qosmocon), c54x (c54x-exe, grgsm-exe),
-# gr-gsm (with its Python environment), osmo-all (osmo-dsp, osmo-all, the osmo-all command).
+# gr-gsm (with its Python environment), sound (osmo-banc-sound: a live microphone, banc-son),
+# osmo-all (osmo-dsp, osmo-grgsm, osmo-all, the osmo-all command), demo (osmo-banc-demo: the demo command).
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
 # osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
 # operator-full (operator-dsp, operator-grgsm, operator-full; the operator-full command): the metapackage of the migration of
 # osmo-operator to independent packages (operator-full/MIGRATION.md).
-REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm osmo-all operator-full"
+REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound osmo-all demo operator-full"
 # [2026-12-07] the logical modules taken out of osmo-operator (one repository each, package osmo-banc-<module>,
 # installed into /opt/GSM/<module>): --modules takes them all, --only some. Not in REPOS: their scripts
 # still expect the osmo-operator tree (operator-full/MIGRATION.md).
