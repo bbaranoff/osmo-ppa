@@ -20,3 +20,11 @@ Description: GSM bench: the demo, from the install to a call to 600, recorded wi
  Made for a large room: a small locked grid (70x20) so that every character is
  huge once projected, full-screen titles, one program at a time.
  demo --rejouer replays the recording for the projector.
+
+Package: demo
+Architecture: all
+Depends: ${misc:Depends}, osmo-banc-demo
+Description: GSM bench: the demo (sudo apt install demo, then: demo)
+ The short name of osmo-banc-demo: it installs the demo command of the GSM
+ bench (osmo-dsp, asciinema, tmux), from apt update to a call to 600,
+ recorded with asciinema and readable in a large room.

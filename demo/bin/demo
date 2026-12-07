@@ -11,18 +11,20 @@
 # with a full-screen title (figlet); the programs are shown ONE AT A TIME, full window, never as a
 # mosaic of panes. For the replay: a terminal in full screen, large font, then demo --rejouer.
 #
-# What it shows, typed live in a tmux session (osmo-demo) that asciinema records:
-#   0. SYSTEME   apt update, apt upgrade, /etc/os-release, uname -a, date (a plain, up-to-date Ubuntu)
-#   1. INSTALL   apt install osmo-dsp (the PPA, Osmocom's repository: osmo-banc-repo)
-#   2. ROM       dspcon --dl-rom-web, qosmocon --dl-l1-web (fetched once, in no package)
-#   3. BANC      osmo-all pbx: the network, the air, the DSP, the ARM, the mobile, Asterisk
-#   4..6         the DSP (c54x_exe on its TI ROM), the ARM (QEMU Calypso), the mobile, until it is
-#                camped (« service is normal »)
-#   7. APPEL     telnet 127.0.0.1 4247: enable, show ms, call 1 600 (Asterisk's echo), hangup
+# What it shows, typed live in a tmux session (osmo-demo) that asciinema records. Before recording:
+# dspcon, qosmocon and mobile (c54x_exe, QEMU) are killed. Then:
+#   the little script  apt update, apt upgrade, /etc/os-release, uname -a, date (a plain Ubuntu)
+#   FOUR TABS, from one to the next as the bench comes up (their list stays on top of the screen):
+#     1 reseau   interface stop; osmocom stop; pbx stop  - then interface && osmocom && pbx - then dspcon
+#     2 qosmocon qosmocon (QEMU Calypso + the layer 1 firmware)
+#     3 mobile   mobile, left to register (« service is normal »)
+#   then the round again 1 -> 2 -> 3 -> 4, and in
+#     4 appel    telnet 0 4247: enable, show ms, call 1 600 (Asterisk's echo), call 1 hangup
+# The DSP ROM and the layer 1 firmware are fetched first only when missing (in no package).
 #
 # Settings: DEMO_TAILLE=70x20  DEMO_FRAPPE=0.04 (s per typed character)  DEMO_APPEL=25 (s of call)
-#   DEMO_INSTALL=0 (skip apt install)  DEMO_SYSTEME=0 (skip step 0)  DEMO_CAMPE_MAX=300 (s to wait for the mobile to camp)
-#   DEMO_FICHIER=... (the .cast)  DEMO_GARDER=1 (the bench keeps running after the demo; default)
+#   DEMO_SYSTEME=0 (skip the little script)  DEMO_CAMPE_MAX=300 (s to wait for the mobile to register)
+#   DEMO_FICHIER=... (the .cast)
 set -uo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 D=osmo-demo; B="${OSMO_ALL_SESSION:-osmo-all}"
@@ -31,26 +33,27 @@ FRAPPE="${DEMO_FRAPPE:-0.04}"; APPEL="${DEMO_APPEL:-25}"; CAMPE_MAX="${DEMO_CAMP
 VTY_PORT=4247
 
 case "${1:-}" in
-    -h|--help) sed -n '2,25p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --rejouer)
         f="${2:-$(ls -t "${HOME}"/osmo-banc-demo-*.cast /home/*/osmo-banc-demo-*.cast 2>/dev/null | head -1)}"
         [ -r "$f" ] || { echo "demo : aucun enregistrement (demo, puis demo --rejouer)" >&2; exit 1; }
         echo "demo : $f - plein écran, grande police ; espace = pause, . = image suivante, Ctrl-C = fin"; sleep 2
         exec asciinema play -i 2 "$f" ;;
-    --stop) tmux kill-session -t "$D" 2>/dev/null; command -v osmo-all >/dev/null && sudo -n true 2>/dev/null && sudo osmo-all stop; exit 0 ;;
+    --stop) [ "$(id -u)" = 0 ] || exec sudo "$SELF" --stop
+            tmux kill-session -t "$D" 2>/dev/null; pkill -x mobile; pkill -x qosmocon; pkill -x dspcon
+            pkill -f 'c54x_exe --arm'; pkill -x qemu-system-arm; pbx stop; osmocom stop; interface stop; exit 0 ;;
 esac
 [ "$(id -u)" = 0 ] || exec sudo "$SELF" "$@"
-for c in tmux asciinema figlet osmo-all ss; do command -v "$c" >/dev/null || { echo "demo : $c absent (apt install osmo-banc-demo)" >&2; exit 1; }; done
+for c in tmux asciinema figlet interface osmocom pbx dspcon qosmocon mobile ss; do command -v "$c" >/dev/null || { echo "demo : $c absent (apt install osmo-banc-demo)" >&2; exit 1; }; done
 ENREG=1; [ "${1:-}" = --sans-enreg ] && ENREG=0
 QUI="${SUDO_USER:-root}"; CHEZ="$(getent passwd "$QUI" | cut -d: -f6)"; CHEZ="${CHEZ:-/root}"
 FICHIER="${DEMO_FICHIER:-$CHEZ/osmo-banc-demo-$(date +%Y%m%d-%H%M).cast}"
+CHEZ_ROOT="$HOME"   # dspcon --dl-rom-web, run here as root, puts the ROM in its ~/.cache/dspcon
 
-# ── a bench already there: the demo starts from scratch ──────────────────────────────────────
-if tmux has-session -t "$B" 2>/dev/null || pgrep -f 'c54x_exe --arm' >/dev/null || pgrep -x qemu-system-arm >/dev/null; then
-    echo "demo : un banc tourne : la démo repart de zéro et l'arrête dans 5 s (Ctrl-C pour annuler)"
-    sleep 5; osmo-all stop >/dev/null 2>&1; pkill -f 'c54x_exe --arm'; pkill -x qemu-system-arm; sleep 2
-fi
-tmux kill-session -t "$D" 2>/dev/null
+# ── before recording: the phone killed (the network is stopped and restarted ON SCREEN) ──────
+tmux kill-session -t "$D" 2>/dev/null; tmux kill-session -t "$B" 2>/dev/null
+pkill -x mobile; pkill -x qosmocon; pkill -x dspcon; pkill -f 'c54x_exe --arm'; pkill -x qemu-system-arm
+sleep 1; rm -f /tmp/calypso_dsp.sock /tmp/osmocom_l2
 
 # ── the recorded session: a fixed small grid, high contrast, SUBTITLES ────────────────────────
 # Two status lines at the bottom, black on yellow, full width: the subtitles (#{@st1}, #{@st2}),
@@ -69,8 +72,16 @@ habiller() {   # SESSION: the grid, the colours, the subtitle bar
     for w in $(tmux list-windows -t "$s" -F '#{window_name}'); do tmux resize-window -t "$s:$w" -x "$COLS" -y "$ROWS" 2>/dev/null; done
 }
 tmux new-session -d -s "$D" -n titre -x "$COLS" -y "$ROWS" "bash --norc --noprofile"
-tmux new-window -d -t "$D:" -n banc "env PS1='$INVITE' bash --norc --noprofile"
+for w in 1:reseau 2:qosmocon 3:mobile 4:appel; do
+    tmux new-window -d -t "$D:${w%%:*}" -n "${w#*:}" "env PS1='$INVITE' bash --norc --noprofile"
+done
+tmux move-window -s "$D:titre" -t "$D:0" 2>/dev/null
 habiller "$D"
+# the tab bar, on top: « 1 reseau  2 qosmocon  3 mobile  4 appel », the current one in red
+tmux set-option -t "$D" status 3 >/dev/null
+tmux set-option -t "$D" status-format[0] "#[align=centre]#[bg=colour236]#[fg=colour250]#[bold]#{W:#{?#{==:#{window_index},0},, #{window_index} #{window_name} },#[bg=colour196]#[fg=white]#{?#{==:#{window_index},0},, #{window_index} #{window_name} }#[bg=colour236]#[fg=colour250]}" >/dev/null
+tmux set-option -t "$D" status-format[1] "#[align=centre,bg=colour226,fg=black,bold]#{@st1}" >/dev/null
+tmux set-option -t "$D" status-format[2] "#[align=centre,bg=colour226,fg=black,bold]#{@st2}" >/dev/null
 
 # ── the pilot ────────────────────────────────────────────────────────────────────────────────
 CLIENT=""
@@ -79,7 +90,7 @@ sous_titre() {   # TEXT: wrapped on the two lines of the bar, on both sessions
     local l1 l2 s
     l1="$(printf '%s\n' "$*" | fold -s -w $((COLS - 2)) | sed -n 1p)"
     l2="$(printf '%s\n' "$*" | fold -s -w $((COLS - 2)) | sed -n 2p)"
-    for s in "$D" "$B"; do
+    for s in "$D"; do
         tmux set-option -t "$s" @st1 "${l1% }" 2>/dev/null; tmux set-option -t "$s" @st2 "${l2% }" 2>/dev/null
     done
     tmux refresh-client -S 2>/dev/null; [ -n "$CLIENT" ] && tmux refresh-client -t "$CLIENT" -S 2>/dev/null
@@ -92,101 +103,107 @@ titre()  {   # BIG TITLE  subtitle  [seconds]: full screen, figlet, centred; the
     sous_titre "${2:-}"; aller "$D:titre"; pause "${3:-5}"
 }
 aller()  { if [ -n "$CLIENT" ]; then tmux switch-client -c "$CLIENT" -t "$1" 2>/dev/null; else tmux select-window -t "$1"; fi; }
-taper()  {   # TEXT typed character by character in the window banc, then Enter
-    local t="$1" i
-    for ((i = 0; i < ${#t}; i++)); do tmux send-keys -t "$D:banc" -l -- "${t:i:1}"; sleep "$FRAPPE"; done
-    sleep 0.4; tmux send-keys -t "$D:banc" Enter
+taper()  {   # TAB TEXT: typed character by character in the tab, then Enter
+    local o="$1" t="$2" i
+    for ((i = 0; i < ${#t}; i++)); do tmux send-keys -t "$D:$o" -l -- "${t:i:1}"; sleep "$FRAPPE"; done
+    sleep 0.4; tmux send-keys -t "$D:$o" Enter
 }
-libre()  {   # waits until the shell of the window banc has nothing running (max $1 s)
-    local i; for ((i = 0; i < ${1:-600} * 2; i++)); do
-        [ "$(tmux display-message -p -t "$D:banc" '#{pane_current_command}')" = bash ] && return 0; sleep 0.5; done; return 1; }
-commande() {   # COMMAND  SUBTITLE  [max s]  [pause after]: the subtitle first, then typed live
-    aller "$D:banc"; sous_titre "$2"; pause 2; taper "$1"; sleep 1; libre "${3:-600}"; pause "${4:-3}"; }
-vty()    {   # COMMANDS... -> the answer of the mobile's VTY (no telnet needed)
+libre()  {   # TAB [max s]: waits until the shell of the tab has nothing running
+    local i; for ((i = 0; i < ${2:-600} * 2; i++)); do
+        [ "$(tmux display-message -p -t "$D:$1" '#{pane_current_command}')" = bash ] && return 0; sleep 0.5; done; return 1; }
+commande() {   # TAB COMMAND SUBTITLE [max s] [pause after]: the subtitle, then typed live, waited
+    aller "$D:$1"; sous_titre "$3"; pause 2; taper "$1" "$2"; sleep 1; libre "$1" "${4:-600}"; pause "${5:-3}"; }
+lancer() {     # TAB COMMAND SUBTITLE: typed live, left running (dspcon, qosmocon, mobile)
+    aller "$D:$1"; sous_titre "$3"; pause 2; taper "$1" "$2"; }
+ecoute() { ss -lxH 2>/dev/null | grep -qw -- "$1"; }
+attendre() {   # CONDITION... max s: true as soon as the condition holds
+    local max="$1" i; shift; for ((i = 0; i < max * 2; i++)); do "$@" && return 0; sleep 0.5; done; return 1; }
+vty()    {   # COMMANDS... -> the answer of the mobile's VTY
     exec 3<>"/dev/tcp/127.0.0.1/$VTY_PORT" 2>/dev/null || return 1
     { local c; for c in "$@"; do printf '%s\r\n' "$c"; sleep 0.3; done; } >&3
     timeout 2 cat <&3 | tr -d '\r'; exec 3>&- 3<&-
 }
 campe()  { vty enable "show ms" 2>/dev/null | grep -qi "service is normal"; }
-montrer() {  # WINDOW_OF_osmo-all  SECONDS  [subtitle]
-    tmux resize-window -t "$B:$1" -x "$COLS" -y "$ROWS" 2>/dev/null
-    [ -n "${3:-}" ] && sous_titre "$3"
-    aller "$B:$1"; pause "$2"
-}
+onglet() { aller "$D:$1"; [ -n "${3:-}" ] && sous_titre "$3"; pause "${2:-6}"; }
 
 pilote() {
     local i
     for i in $(seq 100); do CLIENT="$(tmux list-clients -t "$D" -F '#{client_tty}' 2>/dev/null | head -1)"; [ -n "$CLIENT" ] && break; sleep 0.1; done
     titre "GSM" "Un telephone Calypso emule : son ARM dans QEMU, son DSP TI C54x sur sa vraie ROM, sur un vrai reseau GSM" 7
-    titre "en direct" "Tout ce qui suit est tape en direct sur une Ubuntu ordinaire : rien n'est prepare" 5
     if [ "${DEMO_SYSTEME:-1}" != 0 ]; then
-        titre "0 SYSTEME" "D'abord la machine : une Ubuntu 24.04 ordinaire, mise a jour devant vous"
-        commande "apt-get update" "apt update : Ubuntu rafraichit la liste de ses paquets" 600
-        commande "DEBIAN_FRONTEND=noninteractive apt-get upgrade -y" "apt upgrade : le systeme est mis a jour, comme n'importe quel PC" 1800
-        commande "cat /etc/os-release" "/etc/os-release : la version d'Ubuntu, sans retouche" 30 5
-        commande "uname -a" "uname : le noyau Linux de cette machine" 30 4
-        commande "date" "date : nous sommes bien aujourd'hui, en direct" 30 4
+        titre "0 SYSTEME" "D'abord la machine : une Ubuntu ordinaire, mise a jour devant vous, en direct"
+        commande reseau "apt update" "apt update : Ubuntu rafraichit la liste de ses paquets" 600
+        commande reseau "DEBIAN_FRONTEND=noninteractive apt upgrade -y" "apt upgrade : le systeme est mis a jour, comme n'importe quel PC" 1800
+        commande reseau "cat /etc/os-release" "/etc/os-release : la version d'Ubuntu, sans retouche" 30 5
+        commande reseau "uname -a" "uname : le noyau Linux de cette machine" 30 4
+        commande reseau "date" "date : nous sommes bien aujourd'hui, en direct" 30 4
+        commande reseau "clear" "" 5 0
     fi
-    titre "1 INSTALL" "Un seul paquet du PPA tire tout le banc : reseau Osmocom, BTS, DSP, QEMU, mobile, Asterisk"
-    if [ "${DEMO_INSTALL:-1}" != 0 ]; then
-        commande "apt-get install -y osmo-dsp" "apt install osmo-dsp : rien a compiler, tout vient du PPA pl4ystore et du depot Osmocom" 900
-    else
-        commande "apt-cache policy osmo-dsp | head -3" "osmo-dsp : le meta-paquet du banc, deja installe ici" 30
+    # what is in no package, fetched only when missing
+    if [ ! -s "$CHEZ_ROOT/.cache/dspcon/rom/calypso_dsp.PROM0.bin" ] && [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
+        commande reseau "dspcon --dl-rom-web" "La ROM du DSP appartient a TI : dans aucun paquet, prise chez FreeCalypso (SHA-256)" 300
     fi
-    titre "2 ROM" "Deux choses ne sont dans aucun paquet : la ROM du DSP (TI) et le firmware couche 1"
-    commande "dspcon --dl-rom-web" "La ROM du DSP appartient a TI : telechargee chez FreeCalypso, verifiee par SHA-256" 300
-    commande "qosmocon --dl-l1-web" "Le firmware couche 1 du telephone (OsmocomBB, compal_e88) : telecharge une fois" 300
-    titre "3 BANC" "osmo-all lance tout : STP, HLR, MSC, BSC, la BTS, l'air, le DSP, l'ARM, le mobile, Asterisk"
-    commande "osmo-all pbx" "osmo-all pbx : le reseau GSM complet demarre, puis le telephone emule" 300 3
-    tmux has-session -t "$B" 2>/dev/null || { titre "ECHEC" "osmo-all n'a pas demarre : voir /tmp/osmo-all/*.log" 8; fin; return; }
-    habiller "$B"; sous_titre "Le reseau tourne. Voyons le telephone, piece par piece."
-    titre "4 DSP" "c54x_exe execute, instruction par instruction, le code de la ROM du DSP TI C54x"
-    montrer dspcon 9 "Le DSP : il demodule chaque burst recu de la BTS et code la voix, comme dans la puce"
-    sous_titre "Une trame GSM dure 4,615 ms : le DSP emule doit tenir ce rythme (temps reel, osmo-banc-perf)"; pause 8
-    titre "5 ARM" "QEMU fait tourner l'ARM du Calypso avec le vrai firmware couche 1"
-    montrer qosmocon 9 "L'ARM : QEMU machine Calypso, le firmware couche 1 charge par le port serie"
-    sous_titre "L'ARM et le DSP se parlent par la RAM API partagee, exactement comme sur la puce"; pause 8
-    titre "6 MOBILE" "OsmocomBB mobile : couches 2 et 3. Il cherche la cellule et s'inscrit."
+    if [ ! -s "${GSM_ROOT:-/opt/GSM}/firmware/board/compal_e88/layer1.highram.bin" ]; then
+        commande reseau "qosmocon --dl-l1-web" "Le firmware couche 1 du telephone : dans aucun paquet, telecharge une fois" 300
+    fi
+    titre "1 RESEAU" "Onglet 1 : le reseau GSM Osmocom, l'air, Asterisk - on arrete tout, on relance tout"
+    commande reseau "interface stop; osmocom stop; pbx stop" "On arrete tout : l'air du banc (interface), le reseau Osmocom, le PBX" 120 3
+    commande reseau "interface && osmocom && pbx" "On relance : l'air (pont BTS <-> DSP), puis STP HLR MGW MSC BSC BTS, puis Asterisk" 300 3
+    lancer reseau "dspcon" "dspcon : le DSP TI C54x du telephone, emule, qui execute sa vraie ROM"
+    attendre 90 ecoute /tmp/calypso_dsp.sock
+    sous_titre "Le DSP attend son ARM. Chaque trame GSM dure 4,615 ms : il doit suivre en temps reel"; pause 6
+    titre "2 QOSMOCON" "Onglet 2 : l'ARM du Calypso dans QEMU, avec le vrai firmware couche 1"
+    lancer qosmocon "qosmocon" "qosmocon : QEMU machine Calypso, le firmware charge par le port serie (romload)"
+    attendre 180 ecoute /tmp/osmocom_l2
+    sous_titre "L'ARM et le DSP se parlent par la RAM API partagee, exactement comme sur la puce"; pause 6
+    titre "3 MOBILE" "Onglet 3 : OsmocomBB mobile, les couches 2 et 3 du telephone"
+    lancer mobile "mobile" "mobile : il cherche la cellule et va s'enregistrer sur le reseau"
     local phrases=("Le mobile cherche la cellule : FCCH (frequence), SCH (synchro), puis le BCCH"
-                   "Le DSP demodule les bursts ; l'ARM lit les resultats ; le mobile decode les infos systeme"
-                   "Il demande un canal (RACH), recoit une IMMEDIATE ASSIGNMENT, puis s'inscrit : LOCATION UPDATE"
-                   "Le reseau authentifie la SIM et chiffre le canal (A5) : tout ca passe par le DSP emule")
-    for ((i = 0; i < CAMPE_MAX; i += 6)); do campe && break
-        case $(( (i / 18) % 3 )) in 0) montrer mobile 6 "${phrases[$(( (i / 6) % 4 ))]}" ;;
-            1) montrer dspcon 6 "${phrases[$(( (i / 6) % 4 ))]}" ;;
-            2) montrer qosmocon 6 "${phrases[$(( (i / 6) % 4 ))]}" ;; esac
-    done
-    montrer mobile 1
-    if campe; then sous_titre "service is normal : le telephone emule est inscrit sur le reseau GSM"
-    else sous_titre "Pas encore inscrit apres ${CAMPE_MAX} s : on tente l'appel quand meme"; fi
+                   "Le DSP demodule chaque burst recu de la BTS ; l'ARM lit ses resultats"
+                   "Il demande un canal (RACH), recoit une IMMEDIATE ASSIGNMENT, et s'enregistre : LOCATION UPDATE"
+                   "Le reseau authentifie la SIM et chiffre le canal (A5) : tout passe par le DSP emule")
+    for ((i = 0; i < CAMPE_MAX; i += 6)); do campe && break; onglet mobile 6 "${phrases[$(( (i / 6) % 4 ))]}"; done
+    if campe; then sous_titre "service is normal : le telephone emule est enregistre sur le reseau GSM"
+    else sous_titre "Pas encore enregistre apres ${CAMPE_MAX} s : on tente l'appel quand meme"; fi
     pause 6
-    titre "7 APPEL 600" "Le 600 : le service d'echo d'Asterisk. Ce que vous dites revient."
-    aller "$D:banc"; sous_titre "On parle au mobile par sa console VTY, en telnet"; pause 3
-    taper "telnet 127.0.0.1 $VTY_PORT"; pause 3
-    sous_titre "enable : le mode administrateur de la console"; pause 2; taper "enable"; pause 3
-    sous_titre "show ms : l'etat du telephone - la cellule, l'inscription, le service"; pause 2; taper "show ms"; pause 8
-    sous_titre "call 1 600 : le telephone emule compose le 600"; pause 2; taper "call 1 600"; pause 8
-    montrer mobile 8 "Canal de trafic ouvert : la voix passe par le vocodeur GSM de la ROM du DSP"
-    aller "$D:banc"; sous_titre "Parlez : votre voix entre dans le DSP emule, traverse le reseau et revient en echo"
+    titre "LE TOUR" "Les quatre onglets, l'un apres l'autre" 4
+    onglet reseau 9 "1 : le reseau et le DSP - c54x_exe execute la ROM TI instruction par instruction"
+    onglet qosmocon 9 "2 : l'ARM - QEMU fait tourner la couche 1 et pilote le DSP trame par trame"
+    onglet mobile 9 "3 : le mobile - enregistre, il attend un appel ou en passe un"
+    onglet appel 3 "4 : la console du mobile. Le 600 : l'echo d'Asterisk - ce que vous dites revient"
+    taper appel "telnet 0 $VTY_PORT"; pause 3
+    sous_titre "enable : le mode administrateur de la console du mobile"; pause 2; taper appel "enable"; pause 3
+    sous_titre "show ms : l'etat du telephone - la cellule, l'enregistrement, le service"; pause 2; taper appel "show ms"; pause 8
+    sous_titre "call 1 600 : le telephone emule compose le 600"; pause 2; taper appel "call 1 600"; pause 8
+    onglet mobile 8 "Canal de trafic ouvert : la voix passe par le vocodeur GSM de la ROM du DSP"
+    onglet appel 2 "Parlez : votre voix entre dans le DSP emule, traverse le reseau et revient en echo"
     pause "$APPEL"
-    sous_titre "call 1 hangup : on raccroche"; pause 2; taper "call 1 hangup"; pause 4
-    taper "exit"; pause 2
-    titre "MERCI" "github.com/bbaranoff   -   sudo add-apt-repository ppa:pl4ystore/ppa" 8
+    sous_titre "call 1 hangup : on raccroche"; pause 2; taper appel "call 1 hangup"; pause 4
+    taper appel "exit"; pause 2
+    final 15
     fin
+}
+final() {   # the last screen: only the three lines to get it, nothing else
+    local l m=$(( (ROWS - 5) / 2 )) t=""
+    for l in "sudo add-apt-repository ppa:pl4ystore/ppa" "sudo apt update" "sudo apt install demo"; do
+        t+="$(printf '%*s' $(( (COLS - ${#l}) / 2 )) '')\\e[1;97m${l}\\e[0m\\n\\n"
+    done
+    sous_titre ""
+    tmux set-option -t "$D" status off >/dev/null
+    tmux respawn-pane -k -t "$D:titre" "clear; printf '\\e[?25l'; for i in \$(seq $m); do echo; done; printf '$t'; sleep 3600"
+    aller "$D:titre"; pause "${1:-15}"
 }
 fin() {
     sous_titre ""
-    tmux set-option -t "$B" status 1 2>/dev/null; tmux set-option -t "$B" window-size latest 2>/dev/null
     tmux detach-client -s "$D" 2>/dev/null; [ -n "$CLIENT" ] && tmux detach-client -t "$CLIENT" 2>/dev/null
-    tmux kill-session -t "$D" 2>/dev/null
-    [ "${DEMO_GARDER:-1}" = 1 ] || osmo-all stop >/dev/null 2>&1
+    # the session stays: dspcon, qosmocon and mobile keep running in their tabs (tmux attach -t osmo-demo)
 }
 
 pilote > /tmp/osmo-demo-pilote.log 2>&1 &
 PILOTE=$!
-trap 'kill $PILOTE 2>/dev/null; tmux kill-session -t "$D" 2>/dev/null' INT TERM
+trap 'kill $PILOTE 2>/dev/null' INT TERM
 if [ "$ENREG" = 1 ]; then
-    asciinema rec --overwrite -q -i 2 --cols "$COLS" --rows "$((ROWS + 2))" \
+    asciinema rec --overwrite -q -i 2 --cols "$COLS" --rows "$((ROWS + 3))" \
         -t "Banc GSM : de l'install a un appel au 600" -c "tmux attach -t $D" "$FICHIER"
     chown "$QUI": "$FICHIER" 2>/dev/null
 else
@@ -194,4 +211,4 @@ else
 fi
 kill "$PILOTE" 2>/dev/null; wait "$PILOTE" 2>/dev/null
 [ "$ENREG" = 1 ] && echo "demo : enregistré dans $FICHIER - à projeter : demo --rejouer (plein écran, grande police)"
-echo "demo : le banc tourne encore (osmo-all attach ; osmo-all stop)"
+echo "demo : le banc tourne encore dans ses onglets : tmux attach -t $D ; tout arrêter : demo --stop"
