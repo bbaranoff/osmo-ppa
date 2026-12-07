@@ -19,9 +19,10 @@ même chose).
 | qosmo | `osmo-ppa/qosmo` ([qosmo](https://github.com/bbaranoff/qosmo) à un commit épinglé) | qosmo | migré |
 | c54x | `osmo-ppa/c54x` ([c54x_exe](https://github.com/bbaranoff/c54x_exe) à un commit épinglé) | c54x-exe | migré |
 
-`tmux` est aussi dans les `Depends`, comme dans osmo-dsp : c'est le paquet d'Ubuntu, pas un
-module du banc. Les services Osmocom et Asterisk sont recommandés (`Recommends`), comme par
-osmo-dsp : ils viennent du dépôt d'Osmocom.
+Sont aussi dans les `Depends`, comme dans osmo-dsp, sans être des modules du banc : `tmux` (le
+paquet d'Ubuntu), `osmo-banc-repo` (le dépôt d'Osmocom et sa clé, de la source osmo-all
+d'osmo-ppa), `osmo-bts-trx` et `osmo-sip-connector` (du dépôt d'Osmocom). Les autres services
+Osmocom et Asterisk sont recommandés (`Recommends`), comme par osmo-dsp.
 
 ## Le reste d'osmo-operator
 

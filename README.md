@@ -24,7 +24,7 @@ Choose one, apt does the rest (programs, configurations rendered at their places
 
 osmo-banc-repo (line 2 above) gives apt Osmocom's repository: /etc/apt/sources.list.d/osmocom.list
 and its key, /usr/share/keyrings/osmocom.asc, shipped in the package (nothing is fetched at install).
-osmo-dsp and osmo-all depend on it and on osmo-bts-trx and osmo-sip-connector; the other Osmocom
+osmo-dsp, osmo-all and osmo-operator-full depend on it and on osmo-bts-trx and osmo-sip-connector; the other Osmocom
 services and Asterisk are recommended: apt takes them with it.
 
 By hand, one command per terminal:

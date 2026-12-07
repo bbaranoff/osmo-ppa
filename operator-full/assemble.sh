@@ -21,9 +21,10 @@ champ() {   # control-file field [package]: a field of the source stanza, or of 
 }
 liste() { tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[[:space:]]\{1,\}/ /g' | grep -v '^$' || true; }
 
-# CORE and the Depends say the same modules (tmux: Ubuntu's, not a module)
+# CORE and the Depends say the same modules (not modules: tmux, Ubuntu's; osmo-banc-repo, osmo-ppa's
+# osmo-all source; osmo-bts-trx and osmo-sip-connector, Osmocom's - the same as osmo-dsp's)
 core="$(awk '!/^#/ && NF >= 4 { print $4 }' "$HERE/CORE")"
-deps="$(champ "$HERE/debian/control" Depends osmo-operator-full | liste | grep -vx '${misc:Depends}' | grep -vx tmux)"
+deps="$(champ "$HERE/debian/control" Depends osmo-operator-full | liste | grep -vxE '\$\{misc:Depends\}|tmux|osmo-banc-repo|osmo-bts-trx|osmo-sip-connector')"
 [ "$core" = "$deps" ] || { echo "assemble.sh : CORE et les Depends de debian/control diffèrent :"; diff <(echo "$core") <(echo "$deps"); exit 1; } >&2
 
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT

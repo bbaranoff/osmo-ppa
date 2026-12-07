@@ -35,7 +35,7 @@ jobs:
           if dpkg -s osmo-banc-configs >/dev/null 2>&1; then echo "osmo-banc-configs installed"; exit 1; fi
           if [ "$PACKAGE" != osmo-all ]; then for p in gnuradio gr-osmosdr gr-gsm grgsm-exe; do if dpkg -s "$p" >/dev/null 2>&1; then echo "$p installed by $PACKAGE"; exit 1; fi; done; fi
           install_configs --list
-          # the Osmocom services came with it (recommended), and their stock files did not take the place
+          # the Osmocom services came with it (osmo-bts-trx required, the others recommended), and their stock files did not take the place
           dpkg -s osmo-bsc osmo-msc osmo-hlr osmo-stp osmo-mgw osmo-bts-trx | grep -c '^Status: install ok installed'
           for f in /etc/osmocom/osmo-bsc.cfg /etc/osmocom/osmo-msc.cfg /etc/osmocom/osmo-hlr.cfg /etc/osmocom/osmo-stp.cfg /etc/osmocom/osmo-mgw.cfg /etc/osmocom/osmo-bts-trx.cfg /etc/asterisk/pjsip.conf /etc/asterisk/extensions.conf /root/.osmocom/bb/mobile.cfg; do
             sudo test -s "$f" || { echo "missing: $f"; exit 1; }

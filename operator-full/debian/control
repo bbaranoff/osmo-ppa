@@ -20,8 +20,11 @@ Depends: ${misc:Depends},
  osmo-banc-interface,
  osmocom-bb-host,
  qosmo,
- c54x-exe
-Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk
+ c54x-exe,
+ osmo-banc-repo,
+ osmo-bts-trx,
+ osmo-sip-connector
+Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk
 Description: The GSM bench of osmo-operator, as independent packages (the core)
  The metapackage of the migration of osmo-operator to independent packages:
  one dependency per module, each one built from its own repository. This first
@@ -35,5 +38,6 @@ Description: The GSM bench of osmo-operator, as independent packages (the core)
  (apt), from the git repositories (built here with osmo-ppa's ppa.sh), or
  from the source packages of the PPA (apt source, built here); and says
  which module is installed, at which version, from where.
- The Osmocom network services are recommended: they come from Osmocom's own
- repository (see the README of osmo-ppa).
+ The Osmocom network services come from Osmocom's own repository, configured
+ by osmo-banc-repo: osmo-bts-trx and osmo-sip-connector are required, the
+ others recommended.
