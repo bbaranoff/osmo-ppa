@@ -44,7 +44,7 @@ case "${1:-}" in
             pkill -f 'c54x_exe --arm'; pkill -x qemu-system-arm; pbx stop; osmocom stop; interface stop; exit 0 ;;
 esac
 [ "$(id -u)" = 0 ] || exec sudo "$SELF" "$@"
-for c in tmux asciinema figlet interface osmocom pbx dspcon qosmocon mobile ss; do command -v "$c" >/dev/null || { echo "demo : $c absent (apt install osmo-banc-demo)" >&2; exit 1; }; done
+for c in tmux asciinema figlet interface osmocom pbx dspcon qosmocon mobile ss banc-son banc-rt; do command -v "$c" >/dev/null || { echo "demo : $c absent (apt install osmo-banc-demo)" >&2; exit 1; }; done
 ENREG=1; [ "${1:-}" = --sans-enreg ] && ENREG=0
 QUI="${SUDO_USER:-root}"; CHEZ="$(getent passwd "$QUI" | cut -d: -f6)"; CHEZ="${CHEZ:-/root}"
 FICHIER="${DEMO_FICHIER:-$CHEZ/osmo-banc-demo-$(date +%Y%m%d-%H%M).cast}"
@@ -170,14 +170,17 @@ pilote() {
     onglet reseau 9 "1 : le reseau et le DSP - c54x_exe execute la ROM TI instruction par instruction"
     onglet qosmocon 9 "2 : l'ARM - QEMU fait tourner la couche 1 et pilote le DSP trame par trame"
     onglet mobile 9 "3 : le mobile - enregistre, il attend un appel ou en passe un"
-    onglet appel 3 "4 : la console du mobile. Le 600 : l'echo d'Asterisk - ce que vous dites revient"
+    onglet appel 3 "4 : l'appel. D'abord le micro : banc-son verifie que l'entree enregistree a du signal"
+    taper appel "banc-son"; sleep 1; libre appel 30; pause 6
+    sous_titre "Le micro est vivant. La console du mobile ; le 600 : l'echo d'Asterisk"; pause 2
+    taper appel "clear"; pause 1
     taper appel "telnet 0 $VTY_PORT"; pause 3
     sous_titre "enable : le mode administrateur de la console du mobile"; pause 2; taper appel "enable"; pause 3
     sous_titre "show ms : l'etat du telephone - la cellule, l'enregistrement, le service"; pause 2; taper appel "show ms"; pause 8
     sous_titre "call 1 600 : le telephone emule compose le 600"; pause 2; taper appel "call 1 600"; pause 8
     onglet mobile 8 "Canal de trafic ouvert : la voix passe par le vocodeur GSM de la ROM du DSP"
     onglet appel 2 "Parlez : votre voix entre dans le DSP emule, traverse le reseau et revient en echo"
-    pause "$APPEL"
+    for ((i = 0; i < APPEL; i += 5)); do banc-son >/dev/null 2>&1; pause 5; done   # the mic, during the call
     sous_titre "call 1 hangup : on raccroche"; pause 2; taper appel "call 1 hangup"; pause 4
     taper appel "exit"; pause 2
     final 15

@@ -9,7 +9,9 @@ Rules-Requires-Root: no
 
 Package: osmo-banc-demo
 Architecture: all
-Depends: ${misc:Depends}, bash, osmo-dsp, asciinema, tmux, figlet, iproute2,
+Depends: ${misc:Depends}, bash, osmo-dsp, osmo-banc-sound, osmo-banc-perf, osmo-banc-pbx,
+ osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk,
+ pulseaudio-utils, asciinema, tmux, figlet, iproute2, procps, curl,
  inetutils-telnet | telnet
 Description: GSM bench: the demo, from the install to a call to 600, recorded with asciinema
  The demo command plays the whole GSM bench live in tmux and records it with
@@ -20,6 +22,9 @@ Description: GSM bench: the demo, from the install to a call to 600, recorded wi
  Made for a large room: a small locked grid (70x20) so that every character is
  huge once projected, full-screen titles, one program at a time.
  demo --rejouer replays the recording for the projector.
+ Self-sufficient: it depends on everything the demo runs (the Osmocom network,
+ Asterisk for the 600, the sound and real-time modules); the DSP ROM and the
+ layer 1 firmware, in no package, are fetched by the demo when missing.
 
 Package: demo
 Architecture: all
