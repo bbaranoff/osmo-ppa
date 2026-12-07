@@ -1,14 +1,21 @@
 # Migration d'osmo-operator vers des paquets indépendants
 
-`osmo-operator-full` est le méta-paquet de cette migration : une dépendance par module, chaque
-module construit depuis son propre dépôt. Un module migré, c'est une ligne de plus dans
-`CORE` et dans les `Depends` de `debian/control` (`assemble.sh` vérifie que les deux disent la
-même chose).
+Les méta-paquets de cette migration (source `operator-full`, 2026-12-07) :
 
-**État** : *migré* = paquet indépendant du PPA **et** dépendance d'`osmo-operator-full` ;
-*à migrer* = pas encore dans `osmo-operator-full`.
+| paquet | ce qu'il installe |
+|---|---|
+| `operator-dsp` | exactement ce qu'il faut pour `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` (BTS et SIP), tout en `Depends` |
+| `operator-grgsm` | la même chose sans `c54x-exe`, plus gr-gsm, grgsm-exe, GNU Radio, gr-osmosdr |
+| `operator-full` | `operator-dsp` + `operator-grgsm`, rien d'autre |
+| `osmo-operator-full` | l'ancien nom : paquet de transition vers `operator-dsp` |
 
-## Le cœur (cette première version : ce qu'installe osmo-dsp)
+Un module migré, c'est une ligne de plus dans `CORE` et dans les `Depends` d'`operator-dsp`
+(`assemble.sh` vérifie que les deux disent la même chose).
+
+**État** : *migré* = paquet indépendant du PPA **et** dépendance d'`operator-dsp` ;
+*à migrer* = pas encore dedans.
+
+## Le cœur (les modules d'operator-dsp)
 
 | module | dépôt | paquet | état |
 |---|---|---|---|
@@ -19,10 +26,20 @@ même chose).
 | qosmo | `osmo-ppa/qosmo` ([qosmo](https://github.com/bbaranoff/qosmo) à un commit épinglé) | qosmo | migré |
 | c54x | `osmo-ppa/c54x` ([c54x_exe](https://github.com/bbaranoff/c54x_exe) à un commit épinglé) | c54x-exe | migré |
 
-Sont aussi dans les `Depends`, comme dans osmo-dsp, sans être des modules du banc : `tmux` (le
-paquet d'Ubuntu), `osmo-banc-repo` (le dépôt d'Osmocom et sa clé, de la source osmo-all
-d'osmo-ppa), `osmo-bts-trx` et `osmo-sip-connector` (du dépôt d'Osmocom). Les autres services
-Osmocom et Asterisk sont recommandés (`Recommends`), comme par osmo-dsp.
+Sont aussi dans les `Depends` d'`operator-dsp`, sans être des modules du banc : `osmo-banc-repo` (le
+dépôt d'Osmocom et sa clé), les services d'Osmocom `osmo-stp`, `osmo-hlr`, `osmo-mgw`, `osmo-msc`,
+`osmo-bsc`, `osmo-bts-trx`, `osmo-sip-connector`, et d'Ubuntu `asterisk`, `pulseaudio-utils` (le son
+d'un appel), `telnet` ou `socat` (les abonnés s'écrivent dans le HLR par son VTY). Pas dedans, parce
+que ces six commandes s'en passent : le GPRS (`osmo-ggsn`, `osmo-sgsn`, `osmo-pcu`), `tmux`.
+
+## Les modules logiques sortis d'osmo-operator (2026-12-07)
+
+26 dépôts `github.com/bbaranoff/<module>`, paquet `osmo-banc-<module>`, installé dans
+`/opt/GSM/<module>`, envoyés au PPA par `ppa.sh --modules` : `MODULES`, `-`, `the`, `modules`, `of`, `the`, `bench`, `that`, `modules-install`, `handles:`, `one`, `per`, `line,`, `the`, `name`, `of`, `the`, `module.`, `The`, `package`, `is`, `osmo-banc-<module>,`, `its`, `repository`, `github.com/bbaranoff/<module>,`, `its`, `files`, `in`, `/opt/GSM/<module>.`, `4g`, `build`, `capture`, `ciphering`, `desktop`, `doc`, `dongle`, `fft`, `fleet`, `gapk`, `gprs`, `ism`, `lora-link`, `magnetite`, `node`, `ofono`, `perf`, `rescue`, `scheduler`, `security`, `sim`, `sms`, `ss7`, `transceiver`, `wan`, `wireguard`.
+
+**État : sortis, pas recâblés.** Leurs fichiers sont ceux d'osmo-operator (`ac030f6`), aux mêmes
+chemins : les scripts attendent encore l'arbre d'osmo-operator. Aucun n'est une dépendance
+d'`operator-dsp`. `build/modules-install deb|source` les installe.
 
 ## Le reste d'osmo-operator
 
@@ -44,7 +61,7 @@ par interface (la commande `no_rf` y est) et répartis dans les autres.
 
 ## Critère de fin
 
-« apt install osmo-operator-full sur une Ubuntu 24.04 vierge donne le même banc que
+« apt install operator-full sur une Ubuntu 24.04 vierge donne le même banc que
 l'installation actuelle d'osmo-operator, vérifié par le workflow install ».
 
-Le workflow : `gh workflow run install -R bbaranoff/osmo-ppa -f package=osmo-operator-full`.
+Le workflow : `gh workflow run install -R bbaranoff/osmo-ppa -f package=operator-full`.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# assemble.sh DEST [--fetch] - the source tree of osmo-operator-full: the metapackage, the
+# assemble.sh DEST [--fetch] - the source tree of operator-full: the metapackages (operator-dsp, operator-full), the
 # operator-full command and the list of the core (CORE). Nothing is compiled.
 # Build-Depends of DEST/debian/control: the union of the Build-Depends of the modules of CORE,
 # read in their own debian/control: here for the packages assembled by osmo-ppa (osmo-ppa/<dir>),
@@ -21,10 +21,10 @@ champ() {   # control-file field [package]: a field of the source stanza, or of 
 }
 liste() { tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/[[:space:]]\{1,\}/ /g' | grep -v '^$' || true; }
 
-# CORE and the Depends say the same modules (not modules: tmux, Ubuntu's; osmo-banc-repo, osmo-ppa's
-# osmo-all source; osmo-bts-trx and osmo-sip-connector, Osmocom's - the same as osmo-dsp's)
+# CORE and the Depends of operator-dsp say the same modules (not modules: osmo-banc-repo, osmo-ppa's
+# osmo-all source; the osmo-* services, Osmocom's; asterisk, pulseaudio-utils, telnet, Ubuntu's)
 core="$(awk '!/^#/ && NF >= 4 { print $4 }' "$HERE/CORE")"
-deps="$(champ "$HERE/debian/control" Depends osmo-operator-full | liste | grep -vxE '\$\{misc:Depends\}|tmux|osmo-banc-repo|osmo-bts-trx|osmo-sip-connector')"
+deps="$(champ "$HERE/debian/control" Depends operator-dsp | liste | grep -vxE '\$\{misc:Depends\}|osmo-banc-repo|osmo-(stp|hlr|mgw|msc|bsc|bts-trx|sip-connector)|asterisk|pulseaudio-utils|inetutils-telnet .*')"
 [ "$core" = "$deps" ] || { echo "assemble.sh : CORE et les Depends de debian/control diffèrent :"; diff <(echo "$core") <(echo "$deps"); exit 1; } >&2
 
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT

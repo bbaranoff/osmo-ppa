@@ -20,11 +20,13 @@ Choose one, apt does the rest (programs, configurations rendered at their places
 | `sudo apt install osmo-all` | everything: the bench, GNU Radio, gr-osmosdr, gr-gsm |
 |---|---|
 | `sudo apt install osmo-dsp` | the same bench without GNU Radio, gr-osmosdr and gr-gsm |
-| `sudo apt install osmo-operator-full` | the core of osmo-dsp, module by module: the metapackage of the migration of osmo-operator ([operator-full/MIGRATION.md](operator-full/MIGRATION.md)); alongside the other two if you like |
+| `sudo apt install operator-dsp` | exactly what `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` need, as hard dependencies: the bench packages, osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk, pulseaudio-utils, telnet ([operator-full/MIGRATION.md](operator-full/MIGRATION.md)) |
+| `sudo apt install operator-grgsm` | the same without c54x-exe (the C54x DSP), plus gr-gsm, grgsm-exe, GNU Radio, gr-osmosdr |
+| `sudo apt install operator-full` | `operator-dsp` and `operator-grgsm`, nothing else (it was named osmo-operator-full: the name osmo-operator-full is now a transitional package) |
 
 osmo-banc-repo (line 2 above) gives apt Osmocom's repository: /etc/apt/sources.list.d/osmocom.list
 and its key, /usr/share/keyrings/osmocom.asc, shipped in the package (nothing is fetched at install).
-osmo-dsp, osmo-all and osmo-operator-full depend on it and on osmo-bts-trx and osmo-sip-connector; the other Osmocom
+osmo-dsp, osmo-all and operator-full depend on it and on osmo-bts-trx and osmo-sip-connector; the other Osmocom
 services and Asterisk are recommended: apt takes them with it.
 
 By hand, one command per terminal:
@@ -65,7 +67,7 @@ them, signs them and sends them with `dput`:
 | c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exe) at pinned commits |
 | gr-gsm | gr-gsm | `gr-gsm/`: bkerler/gr-gsm at a pinned commit + three patches (BSIC/FN published by the receiver, grgsm_decode's optional UDP server, grgsm_livemon's `--args` reaching the osmosdr source); uses Ubuntu's gnuradio 3.10.9 and gr-osmosdr; creates the Python environment /opt/GSM/env and activates it in /etc/bash.bashrc |
 | osmo-all | osmo-all, osmo-dsp, osmo-banc-repo | `osmo-all/`: the two metapackages, the `osmo-all` command and osmo-banc-repo (Osmocom's repository: `repo/osmocom.list` and its key `repo/osmocom.asc`, expires 2027-12-31) |
-| osmo-operator-full | osmo-operator-full | `operator-full/`: the metapackage of the migration (one dependency per module of the core, `CORE`) and the `operator-full` command; its Build-Depends are the union of its modules' |
+| operator-full | operator-full | `operator-full/`: the metapackage of the migration (one dependency per module of the core, `CORE`) and the `operator-full` command; its Build-Depends are the union of its modules' |
 
 Ubuntu 24.04 has libosmocore 1.7 and no libosmo-gprs: libosmocore (and libosmo-gprs, osmo-gapk
 for OsmocomBB) are in the sources of `osmocom-bb-host`, `qosmo` and `c54x-exe` and linked statically, so
@@ -83,12 +85,12 @@ The former `no_rf` and `scripts` repositories: now in interface (the `no_rf` com
 Version: `<base>+git<date and time of the commit>.<commit>~noble<rev>`. Launchpad refuses a
 version it already has: `--rev 2`.
 
-## osmo-operator-full: three ways to install the same packages
+## operator-full: three ways to install the same packages
 
 `operator-full` (in the package, or `operator-full/operator-full` from this clone, before it is
 installed) installs the core and says what is there:
 
-    sudo operator-full install apt      # from the PPA: adds it (with its sources) and Osmocom's repository if missing, then apt install osmo-operator-full
+    sudo operator-full install apt      # from the PPA: adds it (with its sources) and Osmocom's repository if missing, then apt install operator-full
     sudo operator-full install git      # from the git repositories: clones them, builds the same packages as the PPA (ppa.sh --binary), installs them
     sudo operator-full install source   # from the source packages of the PPA: apt source, built here, installed
     sudo operator-full source [qosmo ...]   # only the sources of the PPA, unpacked, and the machine ready to compile them
@@ -96,14 +98,14 @@ installed) installs the core and says what is there:
     operator-full --help                # which one to type, in which case; --dry-run shows the steps of install and source
 
 `apt source` downloads the source package of a module (as the PPA publishes it) and unpacks
-it; `apt build-dep` installs what is needed to compile it. `sudo apt build-dep osmo-operator-full`
+it; `apt build-dep` installs what is needed to compile it. `sudo apt build-dep operator-full`
 does it for every module at once: its Build-Depends are the union of theirs (compiling only, an
-`apt install osmo-operator-full` does not take them). Both need the sources of the PPA
+`apt install operator-full` does not take them). Both need the sources of the PPA
 (deb-src): `operator-full install apt` enables them; by hand, on Ubuntu 24.04:
 
     sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/pl4ystore-ubuntu-ppa-noble.sources && sudo apt update
 
-The git and source ways build in `/usr/local/src/osmo-operator-full` (`--src DIR`), not in
+The git and source ways build in `/usr/local/src/operator-full` (`--src DIR`), not in
 /opt/GSM/<name> where the packages install their files. What they build ends in `+local1`:
 for the same commit apt prefers it to the PPA's, a newer PPA version passes before it.
 Both compile QEMU (qosmo): long.

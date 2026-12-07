@@ -1,20 +1,19 @@
-Source: osmo-operator-full
+Source: operator-full
 Section: metapackages
 Priority: optional
 Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
 # Build-Depends: rewritten by assemble.sh with the union of the Build-Depends of the modules of
-# the core (CORE), read in their own debian/control, so that « sudo apt build-dep osmo-operator-full »
+# the core (CORE), read in their own debian/control, so that « sudo apt build-dep operator-full »
 # prepares the machine to compile all of them in one command. Compiling only: they are not in
-# the Depends, an « apt install osmo-operator-full » does not take them.
+# the Depends, an « apt install operator-dsp » does not take them.
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.6.2
 Homepage: https://github.com/bbaranoff/osmo-ppa
 Rules-Requires-Root: no
 
-Package: osmo-operator-full
+Package: operator-dsp
 Architecture: all
 Depends: ${misc:Depends},
- tmux,
  osmo-banc-operator,
  osmo-banc-pbx,
  osmo-banc-interface,
@@ -22,22 +21,82 @@ Depends: ${misc:Depends},
  qosmo,
  c54x-exe,
  osmo-banc-repo,
+ osmo-stp,
+ osmo-hlr,
+ osmo-mgw,
+ osmo-msc,
+ osmo-bsc,
  osmo-bts-trx,
- osmo-sip-connector
-Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk
-Description: The GSM bench of osmo-operator, as independent packages (the core)
- The metapackage of the migration of osmo-operator to independent packages:
- one dependency per module, each one built from its own repository. This first
- version holds the core, the same modules as osmo-dsp: the network launcher
- (osmocom), the PBX templates (pbx), the air of the bench (interface), the
- OsmocomBB host programs (mobile...), QEMU with the Calypso machine and
- qosmocon, the emulated C54x DSP (dspcon). It can be installed alongside
- osmo-dsp and osmo-all.
+ osmo-sip-connector,
+ asterisk,
+ pulseaudio-utils,
+ inetutils-telnet | telnet | socat
+Breaks: osmo-operator-full (<< 0.1+git202612070600~)
+Replaces: osmo-operator-full (<< 0.1+git202612070600~)
+Description: The GSM bench with the emulated Calypso phone: what its six commands need
+ Exactly what it takes to run, in this order: interface, osmocom, pbx,
+ dspcon, qosmocon, mobile - with the BTS and the SIP side. Everything is a
+ hard dependency, nothing is left to Recommends:
+  - interface: osmo-banc-interface (the air of the bench: bridge, radio,
+    voice), pulseaudio-utils (the sound of a call);
+  - osmocom: osmo-banc-operator (the network launcher, the configurations),
+    osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, and
+    telnet or socat (the subscribers are written into the HLR through its VTY);
+  - pbx: osmo-banc-pbx, asterisk, osmo-sip-connector;
+  - dspcon: c54x-exe; qosmocon: qosmo; mobile: osmocom-bb-host;
+  - osmo-banc-repo: Osmocom's own repository, where the osmo-* services come from.
+ Not here because not needed by these commands: GPRS (osmo-ggsn, osmo-sgsn,
+ osmo-pcu), tmux, GNU Radio and gr-gsm (the packages operator-grgsm, operator-full).
+ In no package, fetched once at your request: the TI DSP ROM
+ (dspcon --dl-rom-web) and the layer 1 firmware (qosmocon --dl-l1-web).
  .
- The operator-full command installs the same set three ways: from the PPA
- (apt), from the git repositories (built here with osmo-ppa's ppa.sh), or
- from the source packages of the PPA (apt source, built here); and says
- which module is installed, at which version, from where.
- The Osmocom network services come from Osmocom's own repository, configured
- by osmo-banc-repo: osmo-bts-trx and osmo-sip-connector are required, the
- others recommended.
+ The operator-dsp command (operator-full is the same one) installs the set
+ three ways: from the PPA (apt), from the git repositories, or from the
+ source packages of the PPA; and says which module is installed, from where.
+
+Package: operator-grgsm
+Architecture: all
+Depends: ${misc:Depends},
+ osmo-banc-operator,
+ osmo-banc-pbx,
+ osmo-banc-interface,
+ osmocom-bb-host,
+ qosmo,
+ osmo-banc-repo,
+ osmo-stp,
+ osmo-hlr,
+ osmo-mgw,
+ osmo-msc,
+ osmo-bsc,
+ osmo-bts-trx,
+ osmo-sip-connector,
+ asterisk,
+ pulseaudio-utils,
+ inetutils-telnet | telnet | socat,
+ gr-gsm,
+ grgsm-exe,
+ gnuradio,
+ gr-osmosdr
+Description: The GSM bench with the gr-gsm layer 1: no emulated C54x DSP
+ The dependencies of operator-dsp without c54x-exe (the emulated C54x DSP,
+ dspcon), plus the gr-gsm side: gr-gsm (the bench's, with its Python
+ environment), grgsm-exe (the gr-gsm flavoured layer 1 of the Calypso),
+ GNU Radio and gr-osmosdr (Ubuntu's). The radio of the interface serves the
+ air of the bench as I/Q over rtl_tcp: grgsm_capture, grgsm_livemon,
+ grgsm_decode run on it as on real air.
+
+Package: operator-full
+Architecture: all
+Depends: ${misc:Depends}, operator-dsp (= ${binary:Version}), operator-grgsm (= ${binary:Version})
+Description: The GSM bench with the emulated Calypso phone: operator-dsp plus gr-gsm
+ Both benches: operator-dsp (the emulated C54x DSP: interface, osmocom, pbx,
+ dspcon, qosmocon, mobile) and operator-grgsm (gr-gsm, grgsm-exe, GNU Radio,
+ gr-osmosdr).
+
+Package: osmo-operator-full
+Architecture: all
+Section: oldlibs
+Depends: ${misc:Depends}, operator-dsp
+Description: transitional package: osmo-operator-full is now operator-dsp
+ What osmo-operator-full installed is the package operator-dsp; operator-full
+ is now operator-dsp plus gr-gsm. This package can be removed.

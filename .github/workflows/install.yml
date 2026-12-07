@@ -1,12 +1,12 @@
 name: install
 # The README, replayed on a blank Ubuntu 24.04 from the PPA itself: apt install osmo-dsp (or osmo-all,
-# or osmo-operator-full: the metapackage of the migration, operator-full/MIGRATION.md),
+# or operator-full: the metapackage of the migration, operator-full/MIGRATION.md),
 # then what apt must have done alone - the commands there, the configurations rendered at their places.
 on:
   workflow_dispatch:
     inputs:
       package:
-        description: "osmo-dsp, osmo-all or osmo-operator-full"
+        description: "osmo-dsp, osmo-all, operator-dsp, operator-grgsm or operator-full"
         default: "osmo-dsp"
 
 jobs:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: The repositories (README, steps 0 to 2)
         run: |
-          case "$PACKAGE" in osmo-dsp|osmo-all|osmo-operator-full) ;; *) echo "package: osmo-dsp, osmo-all or osmo-operator-full"; exit 2 ;; esac
+          case "$PACKAGE" in osmo-dsp|osmo-all|operator-dsp|operator-grgsm|operator-full) ;; *) echo "package: osmo-dsp, osmo-all, operator-dsp, operator-grgsm or operator-full"; exit 2 ;; esac
           sudo apt-get install -y curl
           sudo add-apt-repository -y ppa:pl4ystore/ppa
           sudo apt-get update
@@ -29,11 +29,13 @@ jobs:
       - name: What apt did
         run: |
           dpkg -l | grep -E 'osmo-|qosmo|c54x|gr-gsm|grgsm|asterisk ' | awk '{print $2, $3}'
-          # the osmo-all command is osmo-dsp's own; osmo-operator-full carries operator-full
-          case "$PACKAGE" in osmo-operator-full) cmds="operator-full" ;; *) cmds="osmo-all" ;; esac
-          for c in $cmds osmocom interface dspcon qosmocon mobile install_configs pbx; do command -v "$c"; done
+          # the osmo-all command is osmo-dsp's own; operator-full carries operator-full
+          case "$PACKAGE" in operator-*) cmds="operator-full" ;; *) cmds="osmo-all" ;; esac
+          # operator-grgsm: no C54x DSP (no dspcon), and the operator-full command is in operator-dsp
+          case "$PACKAGE" in operator-grgsm) cmds=""; dsp="" ;; *) dsp="dspcon" ;; esac
+          for c in $cmds osmocom interface $dsp qosmocon mobile install_configs pbx; do command -v "$c"; done
           if dpkg -s osmo-banc-configs >/dev/null 2>&1; then echo "osmo-banc-configs installed"; exit 1; fi
-          if [ "$PACKAGE" != osmo-all ]; then for p in gnuradio gr-osmosdr gr-gsm grgsm-exe; do if dpkg -s "$p" >/dev/null 2>&1; then echo "$p installed by $PACKAGE"; exit 1; fi; done; fi
+          if [ "$PACKAGE" = osmo-dsp ] || [ "$PACKAGE" = operator-dsp ]; then for p in gnuradio gr-osmosdr gr-gsm grgsm-exe; do if dpkg -s "$p" >/dev/null 2>&1; then echo "$p installed by $PACKAGE"; exit 1; fi; done; fi
           install_configs --list
           # the Osmocom services came with it (osmo-bts-trx required, the others recommended), and their stock files did not take the place
           dpkg -s osmo-bsc osmo-msc osmo-hlr osmo-stp osmo-mgw osmo-bts-trx | grep -c '^Status: install ok installed'
@@ -45,4 +47,4 @@ jobs:
           done
           sudo grep -n 'network country code\|mobile network code\|encryption' /etc/osmocom/osmo-bsc.cfg
           sudo grep -n 'imsi\|rplmn' /root/.osmocom/bb/mobile.cfg
-          if [ "$PACKAGE" = osmo-operator-full ]; then operator-full status; else osmo-all --help | head -3; fi
+          if [ "$PACKAGE" = operator-grgsm ]; then dpkg -s gr-gsm grgsm-exe gnuradio gr-osmosdr | grep -c '^Status: install ok installed'; elif [ "${PACKAGE#operator-}" != "$PACKAGE" ]; then operator-full status; else osmo-all --help | head -3; fi

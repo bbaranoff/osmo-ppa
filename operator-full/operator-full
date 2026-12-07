@@ -1,12 +1,14 @@
 #!/bin/bash
-# operator-full - install the GSM bench (osmo-operator-full: the core), and say what is installed.
+# operator-full, operator-dsp - install the GSM bench, and say what is installed.
+#   operator-dsp: what interface, osmocom, pbx, dspcon, qosmocon, mobile need. operator-grgsm: the gr-gsm
+#   bench, without the C54x DSP. operator-full: both. The same command under three names: the name it is called by is the package it installs.
 #
 # Three ways to install the SAME packages. Pick one:
 #
 #   sudo operator-full install apt
 #        The usual way: ready-made packages, downloaded from the PPA (ppa:pl4ystore/ppa).
 #        Adds the PPA (with its sources) and Osmocom's repository if they are missing, then
-#        installs osmo-operator-full. Nothing is compiled.
+#        installs operator-full. Nothing is compiled.
 #
 #   sudo operator-full install git [--src DIR]
 #        To run the code of the git repositories as it is now (not yet in the PPA): downloads
@@ -26,7 +28,7 @@
 #   operator-full --help     this text
 #
 # --dry-run (with install or source): shows the steps, does nothing.
-# DIR: default /usr/local/src/osmo-operator-full - the place for sources built on this machine;
+# DIR: default /usr/local/src/operator-full - the place for sources built on this machine;
 # NOT /opt/GSM/<name>, where the packages install their own files (a clone there would be
 # overwritten by the install). Packages built here carry « +local1 » at the end of their version:
 # for the same commit, apt prefers them to the PPA's; a newer PPA version passes before them.
@@ -35,9 +37,10 @@ set -euo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"; HERE="$(dirname "$SELF")"
 PPA_ID="ppa:pl4ystore/ppa"; PPA_URI="ppa.launchpadcontent.net/pl4ystore/ppa"
 OSMOCOM_URI="downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/"
-META=osmo-operator-full; SUFFIXE="+local1"; DIR_DEF=/usr/local/src/osmo-operator-full
+# called as operator-dsp: the bench alone; as operator-full: with gr-gsm (GNU Radio)
+case "$(basename "$0")" in operator-dsp) META=operator-dsp ;; operator-grgsm) META=operator-grgsm ;; *) META=operator-full ;; esac; SUFFIXE="+local1"; DIR_DEF=/usr/local/src/operator-full
 # the list of the core: next to the command in the clone of osmo-ppa, or installed by the package
-CORE=""; for c in "$HERE/CORE" /usr/share/osmo-operator-full/CORE; do [ -r "$c" ] && { CORE="$c"; break; }; done
+CORE=""; for c in "$HERE/CORE" /usr/share/operator-full/CORE; do [ -r "$c" ] && { CORE="$c"; break; }; done
 [ -n "$CORE" ] || { echo "operator-full : liste du cœur (CORE) introuvable" >&2; exit 2; }
 core() { awk '!/^#/ && NF >= 4' "$CORE"; }   # module repository source binary
 

@@ -14,6 +14,7 @@
 #      ./ppa.sh --key <GPG id>          signs them with your Launchpad key
 #      ./ppa.sh --key <id> --upload ppa:<you>/<ppa>     and uploads them (dput)
 #      ./ppa.sh --only operator,interface some of them
+#      ./ppa.sh --modules               the modules taken out of osmo-operator (osmo-banc-<module>)
 #      ./ppa.sh --series noble --rev 2  another series / a re-upload of the same commit
 #      ./ppa.sh --binary --suffix +local1 --out DIR
 #                                       BINARY packages (.deb, unsigned) instead, for this machine
@@ -39,9 +40,13 @@ GSM="${GSM_ROOT:-/opt/GSM}"
 # gr-gsm (with its Python environment), osmo-all (osmo-dsp, osmo-all, the osmo-all command).
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
 # osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
-# operator-full (osmo-operator-full, the operator-full command): the metapackage of the migration of
+# operator-full (operator-dsp, operator-grgsm, operator-full; the operator-full command): the metapackage of the migration of
 # osmo-operator to independent packages (operator-full/MIGRATION.md).
 REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm osmo-all operator-full"
+# [2026-12-07] the logical modules taken out of osmo-operator (one repository each, package osmo-banc-<module>,
+# installed into /opt/GSM/<module>): --modules takes them all, --only some. Not in REPOS: their scripts
+# still expect the osmo-operator tree (operator-full/MIGRATION.md).
+MODULES="4g build capture ciphering desktop doc dongle fft fleet gapk gprs ism lora-link magnetite node ofono perf rescue scheduler security sim sms ss7 transceiver wan wireguard"
 OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff; BINARY=0; SUFFIX=""; FETCH=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -53,10 +58,11 @@ while [ $# -gt 0 ]; do
         --out)    OUT="${2:?}"; shift ;;
         --clone)  CLONE=1; FETCH=1 ;;
         --fetch)  FETCH=1 ;;
+        --modules) ONLY="${MODULES// /,}" ;;
         --binary) BINARY=1 ;;
         --suffix) SUFFIX="${2:?}"; shift ;;
         --owner)  OWNER="${2:?}"; shift ;;
-        -h|--help) sed -n '2,33p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,34p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
         *) echo "option inconnue : $1 (--help)" >&2; exit 2 ;;
     esac
     shift
