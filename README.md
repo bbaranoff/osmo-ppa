@@ -9,8 +9,8 @@ sudo apt install -y curl                                                       #
 sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench (this PPA)
 sudo apt update && sudo apt install -y osmo-banc-repo   # 2. Osmocom's own repository (the network): its list and its key, in the package
 sudo apt update && sudo apt install -y osmo-all      # or osmo-dsp: without GNU Radio, gr-osmosdr, gr-gsm
-sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); Ctrl-C when it runs
-sudo qosmocon --dl-l1-web       #    once: the layer 1 firmware, from https://github.com/bbaranoff/firmware (board/compal_e88/layer1.highram.bin and .elf, into /opt/GSM/firmware); Ctrl-C when it runs
+sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); it fetches, then ends
+sudo qosmocon --dl-l1-web       #    once: the layer 1 firmware, from https://github.com/bbaranoff/firmware (board/compal_e88/layer1.highram.bin and .elf, into /opt/GSM/firmware); it fetches, then ends
 sudo osmo-all tmux              # 4. everything, in one tmux session
 telnet 127.0.0.1 4247           #    the mobile: enable, show ms (service is normal), call 1 600 (echo test, with: osmo-all pbx)
 ```

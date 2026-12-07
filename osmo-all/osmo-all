@@ -51,7 +51,7 @@ besoin tmux osmocom interface dspcon qosmocon "$l23"
 ROMD="${DSPCON_ROM:-$HOME/.cache/dspcon/rom}"; DSPCON_ARGS=""
 if [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
 elif [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
-    echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (Ctrl-C quand il tourne)" >&2; exit 1
+    echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (télécharge, puis s'arrête)" >&2; exit 1
 fi
 tmux has-session -t "$S" 2>/dev/null && { echo "osmo-all : session $S déjà là (osmo-all attach, osmo-all stop)" >&2; exit 1; }
 # interface first: it is the transceiver of osmo-bts-trx, the BTS of osmocom does not start without it
