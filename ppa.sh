@@ -86,7 +86,8 @@ for r in $REPOS; do
         jour="$(git -C "$HERE" log -1 --format=%cd --date=format:%Y%m%d%H%M -- "$r")"; [ -n "$jour" ] || jour="$(date +%Y%m%d%H%M)"
         ver="$(cat "$HERE/$r/VERSION")+git${jour}.${sha}~${SERIES}${REV}${SUFFIX}"
         d="$WORK/$r/$pkg-$ver"; mkdir -p "$WORK/$r"
-        if [ "$FETCH" = 1 ]; then "$HERE/$r/assemble.sh" "$d" --fetch; else "$HERE/$r/assemble.sh" "$d"; fi
+        # GSM_ROOT: the tree of the bench repositories of this run (--clone: the fresh clones)
+        if [ "$FETCH" = 1 ]; then GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$d" --fetch; else GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$d"; fi
         sujet="$r $sha (osmo-ppa/$r)"
     else
     src="$GSM/$r"

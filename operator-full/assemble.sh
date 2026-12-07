@@ -3,11 +3,13 @@
 # operator-full command and the list of the core (CORE). Nothing is compiled.
 # Build-Depends of DEST/debian/control: the union of the Build-Depends of the modules of CORE,
 # read in their own debian/control: here for the packages assembled by osmo-ppa (osmo-ppa/<dir>),
-# from the git clone in $GSM_ROOT (default /opt/GSM) for the bench repositories, or from GitHub
-# (--fetch, or no clone there: /opt/GSM/<name> is where the packages install, not a clone).
+# and for the bench repositories in the git clone of $GSM_ROOT (default /opt/GSM; ppa.sh passes
+# the tree it builds from, operator-full install git its DIR): the dependencies of the very commit
+# that is built. From GitHub only when there is no clone there (/opt/GSM/<name> is where the
+# packages install, not a clone). --fetch changes nothing here (nothing pinned to fetch).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; PPA_TREE="$(dirname "$HERE")"
-GSM="${GSM_ROOT:-/opt/GSM}"; DEST="${1:?assemble.sh DEST [--fetch]}"; FETCH=0; [ "${2:-}" = --fetch ] && FETCH=1
+GSM="${GSM_ROOT:-/opt/GSM}"; DEST="${1:?assemble.sh DEST [--fetch]}"
 mkdir -p "$DEST"
 cp -r "$HERE/debian" "$DEST/"; install -m755 "$HERE/operator-full" "$DEST/operator-full"; install -m644 "$HERE/CORE" "$DEST/CORE"
 
@@ -30,7 +32,7 @@ union="$(
         case "$depot" in
             osmo-ppa/*) f="$PPA_TREE/${depot#osmo-ppa/}/debian/control" ;;
             *)  r="${depot##*/}"
-                if [ "$FETCH" = 0 ] && [ -d "$GSM/$r/.git" ] && [ -f "$GSM/$r/debian/control" ]; then f="$GSM/$r/debian/control"
+                if [ -d "$GSM/$r/.git" ] && [ -f "$GSM/$r/debian/control" ]; then f="$GSM/$r/debian/control"
                 else git clone -q --depth 1 "https://$depot" "$t/$r" >&2; f="$t/$r/debian/control"; fi ;;
         esac
         [ -f "$f" ] || { echo "assemble.sh : $module : $f absent" >&2; exit 1; }

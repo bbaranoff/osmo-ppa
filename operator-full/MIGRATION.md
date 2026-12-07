@@ -32,10 +32,10 @@ Seulement les modules que ce dépôt nomme déjà (README, commentaires de `ppa.
 | gr-gsm | `osmo-ppa/gr-gsm` (bkerler/gr-gsm à un commit épinglé) | gr-gsm | à migrer |
 | grgsm_exe | `osmo-ppa/c54x` ([grgsm_exe](https://github.com/bbaranoff/grgsm_exe) à un commit épinglé) | grgsm-exe | à migrer |
 | la commande osmo-all | `osmo-ppa/osmo-all` | osmo-dsp | à migrer |
-| osmo-gtk | github.com/bbaranoff/osmo-gtk (son `debian/`, non envoyé au PPA) | - | à migrer |
-| pmos | github.com/bbaranoff/pmos (son `debian/`, non envoyé au PPA) | - | à migrer |
-| calamares | github.com/bbaranoff/calamares (son `debian/`, non envoyé au PPA) | - | à migrer |
-| addition | github.com/bbaranoff/addition (son `debian/`, non envoyé au PPA) | - | à migrer |
+| osmo-gtk | [github.com/bbaranoff/osmo-gtk](https://github.com/bbaranoff/osmo-gtk) (son `debian/`, non envoyé au PPA) | - | à migrer |
+| pmos | [github.com/bbaranoff/pmos](https://github.com/bbaranoff/pmos) (son `debian/`, non envoyé au PPA) | - | à migrer |
+| calamares | [github.com/bbaranoff/calamares](https://github.com/bbaranoff/calamares) (son `debian/`, non envoyé au PPA) | - | à migrer |
+| addition | [github.com/bbaranoff/addition](https://github.com/bbaranoff/addition) (son `debian/`, non envoyé au PPA) | - | à migrer |
 | firmware | [github.com/bbaranoff/firmware](https://github.com/bbaranoff/firmware) (dans aucun paquet : `qosmocon --dl-l1-web`) | - | à migrer |
 
 Les anciens dépôts `no_rf` et `scripts` ne sont plus des modules : le README les dit repris
