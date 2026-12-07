@@ -59,8 +59,8 @@ them, signs them and sends them with `dput`:
 | osmo-banc-pbx | osmo-banc-pbx | [pbx](https://github.com/bbaranoff/pbx) |
 | osmo-banc-interface | osmo-banc-interface | [interface](https://github.com/bbaranoff/interface) |
 | osmocom-bb-host | osmocom-bb-host | `osmocom-bb/`: OsmocomBB at a pinned commit + the bench's patch, `make nofirmware` |
-| qosmo | qosmo | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmO) at a pinned commit: QEMU with the Calypso machine, qosmocon |
-| c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exE) at pinned commits |
+| qosmo | qosmo | `qosmo/`: [qosmo](https://github.com/bbaranoff/qosmo) at a pinned commit: QEMU with the Calypso machine, qosmocon |
+| c54x-exe | c54x-exe, grgsm-exe | `c54x/`: [c54x_exe](https://github.com/bbaranoff/c54x_exe) (the DSP emulator, dspcon) and [grgsm_exe](https://github.com/bbaranoff/grgsm_exe) at pinned commits |
 | gr-gsm | gr-gsm | `gr-gsm/`: bkerler/gr-gsm at a pinned commit + three patches (BSIC/FN published by the receiver, grgsm_decode's optional UDP server, grgsm_livemon's `--args` reaching the osmosdr source); uses Ubuntu's gnuradio 3.10.9 and gr-osmosdr; creates the Python environment /opt/GSM/env and activates it in /etc/bash.bashrc |
 | osmo-all | osmo-all, osmo-dsp | `osmo-all/`: the two metapackages and the `osmo-all` command |
 
