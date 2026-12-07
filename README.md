@@ -5,10 +5,9 @@
 ## Install and run
 
 ```sh
-sudo apt install -y curl                                                       # 0. Ubuntu 24.04 does not ship curl
+sudo apt install -y curl                                                       # 0. Ubuntu 24.04 does not ship curl (used by step 3)
 sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench (this PPA)
-sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
-echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list   # 2. Osmocom's own packages (the network)
+sudo apt install -y osmo-banc-repo                   # 2. Osmocom's own repository (the network): its list and its key, in the package
 sudo apt update && sudo apt install -y osmo-all      # or osmo-dsp: without GNU Radio, gr-osmosdr, gr-gsm
 sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); Ctrl-C when it runs
 sudo qosmocon --dl-l1-web       #    once: the layer 1 firmware, from https://github.com/bbaranoff/firmware (board/compal_e88/layer1.highram.bin and .elf, into /opt/GSM/firmware); Ctrl-C when it runs
@@ -23,8 +22,10 @@ Choose one, apt does the rest (programs, configurations rendered at their places
 | `sudo apt install osmo-dsp` | the same bench without GNU Radio, gr-osmosdr and gr-gsm |
 | `sudo apt install osmo-operator-full` | the core of osmo-dsp, module by module: the metapackage of the migration of osmo-operator ([operator-full/MIGRATION.md](operator-full/MIGRATION.md)); alongside the other two if you like |
 
-The Osmocom services and Asterisk are recommended by all three: apt takes them with it (line 2 above
-gives it Osmocom's repository).
+osmo-banc-repo (line 2 above) gives apt Osmocom's repository: /etc/apt/sources.list.d/osmocom.list
+and its key, /usr/share/keyrings/osmocom.asc, shipped in the package (nothing is fetched at install).
+osmo-dsp and osmo-all depend on it and on osmo-bts-trx and osmo-sip-connector; the other Osmocom
+services and Asterisk are recommended: apt takes them with it.
 
 By hand, one command per terminal:
 

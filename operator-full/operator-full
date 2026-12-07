@@ -79,10 +79,9 @@ depots() {   # README, steps 0 to 2, plus the sources of the PPA; then apt updat
     command -v curl >/dev/null 2>&1 || faire apt-get install -y curl
     if ! a_ppa; then faire add-apt-repository -y -s "$PPA_ID"; fi
     if [ "$DRY" = 1 ] && ! a_ppa; then :; elif ! deb_src_ppa; then activer_deb_src; fi
-    if ! a_osmocom; then
-        faire curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
-        printf '  + %s\n' "echo \"deb [signed-by=/usr/share/keyrings/osmocom.asc] https://$OSMOCOM_URI ./\" > /etc/apt/sources.list.d/osmocom.list"
-        [ "$DRY" = 1 ] || echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://$OSMOCOM_URI ./" > /etc/apt/sources.list.d/osmocom.list
+    if ! a_osmocom; then   # osmo-banc-repo (from the PPA): osmocom.list and its key, in the package
+        faire apt-get update
+        faire apt-get install -y osmo-banc-repo
     fi
     faire apt-get update
 }

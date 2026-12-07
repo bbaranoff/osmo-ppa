@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        cat <<'MSG'
+osmo-banc-repo: the Osmocom repository is configured
+(/etc/apt/sources.list.d/osmocom.list). Now run:
+  sudo apt update
+  sudo apt install osmo-dsp     (or osmo-all)
+MSG
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0
