@@ -87,11 +87,48 @@ Description: The GSM bench with the gr-gsm layer 1: no emulated C54x DSP
 
 Package: operator-full
 Architecture: all
-Depends: ${misc:Depends}, operator-dsp (= ${binary:Version}), operator-grgsm (= ${binary:Version})
-Description: The GSM bench with the emulated Calypso phone: operator-dsp plus gr-gsm
+Depends: ${misc:Depends}, operator-dsp (= ${binary:Version}), operator-grgsm (= ${binary:Version}),
+ osmo-all,
+ osmo-dsp,
+ osmo-grgsm,
+ demo,
+ osmo-banc-4g,
+ osmo-banc-build,
+ osmo-banc-capture,
+ osmo-banc-ciphering,
+ osmo-banc-demo,
+ osmo-banc-desktop,
+ osmo-banc-doc,
+ osmo-banc-dongle,
+ osmo-banc-fft,
+ osmo-banc-fleet,
+ osmo-banc-gapk,
+ osmo-banc-gprs,
+ osmo-banc-ism,
+ osmo-banc-lora-link,
+ osmo-banc-magnetite,
+ osmo-banc-node,
+ osmo-banc-ofono,
+ osmo-banc-perf,
+ osmo-banc-rescue,
+ osmo-banc-scheduler,
+ osmo-banc-security,
+ osmo-banc-sim,
+ osmo-banc-sms,
+ osmo-banc-sound,
+ osmo-banc-ss7,
+ osmo-banc-transceiver,
+ osmo-banc-wan,
+ osmo-banc-wireguard
+Description: The whole GSM bench: every package of the PPA
  Both benches: operator-dsp (the emulated C54x DSP: interface, osmocom, pbx,
  dspcon, qosmocon, mobile) and operator-grgsm (gr-gsm, grgsm-exe, GNU Radio,
- gr-osmosdr).
+ gr-osmosdr), plus every other package of the PPA: the launchers (osmo-all,
+ osmo-dsp, osmo-grgsm), the demo, and every osmo-banc-* module (sms, ss7,
+ sim, sound, perf, gprs, 4g, ciphering, capture, ...).
+ Left out on purpose: the legacy osmo-norf-* packages (osmo-all and osmo-dsp
+ replace them, and osmo-norf-dsp needs osmo-banc-configs, which conflicts with
+ osmo-banc-operator) and the transitional osmo-operator-full.
 
 Package: osmo-operator-full
 Architecture: all
