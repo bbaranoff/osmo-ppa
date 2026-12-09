@@ -1,0 +1,21 @@
+Source: gsup-smsc-proto
+Section: net
+Priority: optional
+Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
+Build-Depends: debhelper-compat (= 13), pkg-config, libosmocore-dev, libosmo-gsup-client-dev, libtalloc-dev
+Standards-Version: 4.6.2
+Homepage: https://www.freecalypso.org/hg/old/osmo-playpen
+Rules-Requires-Root: no
+
+Package: gsup-smsc-proto
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Prototype GSUP message centre for Osmocom (proto-smsc-daemon) and SMS PDU tools
+ What the SMS of the GSM bench need when osmo-msc runs in « sms-over-gsup »:
+  - proto-smsc-daemon: connects to osmo-hlr as the SMSC entity, logs every
+    mobile-originated SMS and takes mobile-terminated ones on a local socket;
+  - proto-smsc-sendmt: hands an MT SMS to that socket;
+  - sms-encode-text, sms-gen-tpdu, gen-sms-deliver-pdu, sms-pdu-decode,
+    pcm-sms-decode: build and read the SMS PDUs (sms-coding-utils).
+ Without it the HLR has no route for the SMSC and every SMS of a mobile is
+ rejected. Written by Mychaela N. Falconia (osmo-playpen, sms-coding-utils).

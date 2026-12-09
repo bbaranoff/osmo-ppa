@@ -115,6 +115,7 @@ Depends: ${misc:Depends}, operator-dsp (= ${binary:Version}), operator-grgsm (= 
  osmo-banc-security,
  osmo-banc-sim,
  osmo-banc-sms,
+ gsup-smsc-proto,
  osmo-banc-sound,
  osmo-banc-ss7,
  osmo-banc-transceiver,

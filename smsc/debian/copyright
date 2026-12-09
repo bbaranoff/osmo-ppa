@@ -1,0 +1,24 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: gsup-smsc-proto
+Source: https://www.freecalypso.org/hg/old/osmo-playpen https://www.freecalypso.org/hg/sms-coding-utils
+
+Files: src/sms-coding-utils/*
+Copyright: none (Mychaela N. Falconia, public domain)
+License: public-domain
+ "I, Mychaela Nadezhda Falconia, hereby certify that I am the author of all code
+ contained in this source repository except where explicitly indicated otherwise,
+ and that I refuse to claim copyright on this code. I hereby immediately place
+ this work in the public domain" (src/sms-coding-utils/LICENSE).
+
+Files: src/smsc-daemon/* src/smsc-sendmt/* src/doc/* src/README.osmo-playpen
+Copyright: 2018 Harald Welte <laforge@gnumonks.org> (osmo-euse-demo, which proto-smsc-daemon is based on)
+License: AGPL-3+
+ proto-smsc-daemon and proto-smsc-sendmt: Mychaela N. Falconia, "no copyright";
+ proto-smsc-daemon is based on osmo-euse-demo of OsmoHLR, GNU Affero General
+ Public License version 3 or later, which therefore governs the whole.
+
+Files: debian/* assemble.sh
+Copyright: 2026 bbaranoff
+License: AGPL-3+
+ GNU Affero General Public License version 3 or later:
+ https://www.gnu.org/licenses/agpl-3.0.html

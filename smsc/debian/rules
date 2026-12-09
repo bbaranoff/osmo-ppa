@@ -1,0 +1,30 @@
+#!/usr/bin/make -f
+# Upstream Makefiles point at /opt/osmocni2: CFLAGS and OSMOLIB come from pkg-config instead.
+INC := $(shell pkg-config --cflags libosmo-gsup-client libosmogsm libosmocore talloc)
+B := debian/gsup-smsc-proto
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cd src/sms-coding-utils && ./configure --prefix=/usr
+override_dh_auto_test:
+
+override_dh_auto_build:
+	$(MAKE) -C src/smsc-daemon CFLAGS="-O2 -g -pthread $(INC)" \
+		OSMOLIB="$$(pkg-config --libs libosmo-gsup-client libosmogsm libosmocore talloc)"
+	$(MAKE) -C src/smsc-sendmt CFLAGS="-O2 -g -pthread $(INC)" \
+		OSMOLIB="$$(pkg-config --libs libosmogsm libosmocore)"
+	$(MAKE) -C src/sms-coding-utils
+
+override_dh_auto_install:
+	install -d $(B)/usr/bin $(B)/usr/share/doc/gsup-smsc-proto
+	install -m755 src/smsc-daemon/proto-smsc-daemon src/smsc-sendmt/proto-smsc-sendmt $(B)/usr/bin/
+	$(MAKE) -C src/sms-coding-utils DESTDIR=$(CURDIR)/$(B) install
+	install -m644 src/README.osmo-playpen src/doc/* SOURCES $(B)/usr/share/doc/gsup-smsc-proto/
+
+override_dh_auto_clean:
+	$(MAKE) -C src/smsc-daemon clean || true
+	$(MAKE) -C src/smsc-sendmt clean || true
+	[ ! -f src/sms-coding-utils/config.defs ] || $(MAKE) -C src/sms-coding-utils clean
+	rm -f src/sms-coding-utils/config.defs

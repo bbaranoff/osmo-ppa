@@ -43,7 +43,9 @@ GSM="${GSM_ROOT:-/opt/GSM}"
 # osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
 # operator-full (operator-dsp, operator-grgsm, operator-full; the operator-full command): the metapackage of the migration of
 # osmo-operator to independent packages (operator-full/MIGRATION.md).
-REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound osmo-all demo operator-full"
+# [2026-12-09] smsc (gsup-smsc-proto: proto-smsc-daemon, the SMS PDU tools): what osmo-banc-sms starts; without it
+# the HLR has no route for the SMSC and every SMS of a mobile is rejected.
+REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all demo operator-full"
 # [2026-12-07] the logical modules taken out of osmo-operator (one repository each, package osmo-banc-<module>,
 # installed into /opt/GSM/<module>): --modules takes them all, --only some. Not in REPOS: their scripts
 # still expect the osmo-operator tree (operator-full/MIGRATION.md).
