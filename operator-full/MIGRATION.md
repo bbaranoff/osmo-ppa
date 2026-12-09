@@ -7,7 +7,7 @@ Les méta-paquets de cette migration (source `operator-full`, 2026-12-07) :
 | `operator-dsp` | exactement ce qu'il faut pour `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` (BTS et SIP), tout en `Depends` |
 | `operator-grgsm` | la même chose sans `c54x-exe`, plus gr-gsm, grgsm-exe, GNU Radio, gr-osmosdr |
 | `operator-full` | `operator-dsp` + `operator-grgsm`, rien d'autre |
-| `osmo-operator-full` | l'ancien nom : paquet de transition vers `operator-dsp` |
+| `osmo-operator-full` | l'ancien nom, supprimé : `operator-dsp` le retire (Conflicts/Replaces) |
 
 Un module migré, c'est une ligne de plus dans `CORE` et dans les `Depends` d'`operator-dsp`
 (`assemble.sh` vérifie que les deux disent la même chose).

@@ -31,8 +31,8 @@ Depends: ${misc:Depends},
  asterisk,
  pulseaudio-utils,
  inetutils-telnet | telnet | socat
-Breaks: osmo-operator-full (<< 0.1+git202612070600~)
-Replaces: osmo-operator-full (<< 0.1+git202612070600~)
+Conflicts: osmo-operator-full
+Replaces: osmo-operator-full
 Description: The GSM bench with the emulated Calypso phone: what its six commands need
  Exactly what it takes to run, in this order: interface, osmocom, pbx,
  dspcon, qosmocon, mobile - with the BTS and the SIP side. Everything is a
@@ -126,14 +126,5 @@ Description: The whole GSM bench: every package of the PPA
  gr-osmosdr), plus every other package of the PPA: the launchers (osmo-all,
  osmo-dsp, osmo-grgsm), the demo, and every osmo-banc-* module (sms, ss7,
  sim, sound, perf, gprs, 4g, ciphering, capture, ...).
- Left out on purpose: the legacy osmo-norf-* packages (osmo-all and osmo-dsp
- replace them, and osmo-norf-dsp needs osmo-banc-configs, which conflicts with
- osmo-banc-operator) and the transitional osmo-operator-full.
-
-Package: osmo-operator-full
-Architecture: all
-Section: oldlibs
-Depends: ${misc:Depends}, operator-dsp
-Description: transitional package: osmo-operator-full is now operator-dsp
- What osmo-operator-full installed is the package operator-dsp; operator-full
- is now operator-dsp plus gr-gsm. This package can be removed.
+ The legacy packages are gone: osmo-norf-* (osmo-all and osmo-dsp replace
+ them) and osmo-operator-full (operator-dsp removes it).

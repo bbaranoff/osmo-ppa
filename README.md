@@ -24,7 +24,7 @@ Choose one, apt does the rest (programs, configurations rendered at their places
 | `sudo apt install osmo-grgsm` | the bench with the gr-gsm layer 1 (grgsm-exe, gr-gsm, GNU Radio, gr-osmosdr), without the emulated C54x DSP |
 | `sudo apt install operator-dsp` | exactly what `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` need, as hard dependencies: the bench packages, osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk, pulseaudio-utils, telnet ([operator-full/MIGRATION.md](operator-full/MIGRATION.md)) |
 | `sudo apt install operator-grgsm` | the same without c54x-exe (the C54x DSP), plus gr-gsm, grgsm-exe, GNU Radio, gr-osmosdr |
-| `sudo apt install operator-full` | `operator-dsp` and `operator-grgsm`, nothing else (it was named osmo-operator-full: the name osmo-operator-full is now a transitional package) |
+| `sudo apt install operator-full` | `operator-dsp`, `operator-grgsm` and every other package of the PPA: the launchers, the demo, each `osmo-banc-*` module (the old osmo-operator-full is removed by operator-dsp) |
 
 osmo-banc-repo (line 2 above) gives apt Osmocom's repository: /etc/apt/sources.list.d/osmocom.list
 and its key, /usr/share/keyrings/osmocom.asc, shipped in the package (nothing is fetched at install).
