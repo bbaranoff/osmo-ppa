@@ -1,3 +1,7 @@
 #!/usr/bin/make -f
 %:
 	dh $@
+
+# osmo-dsp: the real-time service of the chain, enabled and started at install
+override_dh_installsystemd:
+	dh_installsystemd -posmo-dsp --name=osmo-banc-perf

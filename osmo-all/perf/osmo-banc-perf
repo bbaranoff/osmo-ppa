@@ -1,0 +1,30 @@
+# osmo-banc-perf - real time for the chain of the GSM bench (banc-rt, service osmo-banc-perf).
+# After a change: sudo systemctl restart osmo-banc-perf
+#
+# The chain (c54x_exe, dspcon, qemu-system-arm, qosmocon, osmocon, the bridge, the voice) runs in
+# lockstep against osmo-bts-trx on the wall clock: 4.615 ms a frame, every frame. Measured on the
+# replay of a call (7323 frames): the DSP alone on its physical core, in real time, its output in a
+# pipe read off that core: 0 frame late out of 29292, worst frame 4.39 ms.
+
+# 0: the service does nothing
+BANC_RT=1
+# SCHED_RR priority of the chain (1..49); osmo-bts-trx is kept at PRIO + 1, above it. dspcon puts
+# c54x_exe itself in SCHED_FIFO at the same priority (DSPCON_RT_PRIO) and banc-rt keeps it.
+BANC_RT_PRIO=2
+# nice when real time is refused, and of the threads the guard demotes
+BANC_RT_NICE=-10
+# placement by role, whole physical cores (the default from 4 physical cores): a busy SMT sibling
+# costs the DSP 20-40 %
+BANC_RT_PLACEMENT=1
+# the IRQs of the machine off the cores of the chain while the DSP runs
+BANC_RT_IRQ=1
+# cpus by role; empty: the defaults of banc-rt (vCPU 2nd core, DSP 3rd core, sibling empty,
+# chain 4th core, the rest of the machine 1st core and 5th onwards)
+BANC_RT_CPU_VCPU=
+BANC_RT_CPU_DSP=
+BANC_RT_CPU_CHAINE=
+BANC_RT_CPU_RESTE=
+# the guard: a real-time thread above BUSY % of a cpu for DUREE s goes back to SCHED_OTHER
+# (the DSP itself runs at about 33 % of its cpu)
+BANC_RT_GARDE_BUSY=98
+BANC_RT_GARDE_DUREE=5

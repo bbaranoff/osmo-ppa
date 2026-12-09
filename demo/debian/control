@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: osmo-banc-demo
 Architecture: all
-Depends: ${misc:Depends}, bash, osmo-dsp, osmo-banc-sound, osmo-banc-perf, osmo-banc-pbx,
+Depends: ${misc:Depends}, bash, osmo-dsp, osmo-banc-sound, osmo-banc-pbx,
  osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk,
  pulseaudio-utils, asciinema, tmux, figlet, iproute2, procps, curl,
  inetutils-telnet | telnet

@@ -1,1 +1,3 @@
 osmo-all usr/bin
+perf/banc-rt usr/bin
+perf/osmo-banc-perf etc/default

@@ -7,4 +7,4 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${1:?assemble.sh DEST [--fetch]}"
 mkdir -p "$DEST"
-cp -r "$HERE/debian" "$HERE/repo" "$DEST/"; install -m755 "$HERE/osmo-all" "$DEST/osmo-all"
+cp -r "$HERE/debian" "$HERE/repo" "$HERE/perf" "$DEST/"; install -m755 "$HERE/osmo-all" "$DEST/osmo-all"

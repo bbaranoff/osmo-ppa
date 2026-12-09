@@ -11,9 +11,11 @@ Package: osmo-dsp
 Architecture: all
 Depends: ${misc:Depends}, tmux, osmo-banc-operator, osmo-banc-pbx, osmo-banc-interface,
  osmocom-bb-host, qosmo, c54x-exe, osmo-banc-repo, osmo-bts-trx, osmo-sip-connector,
- osmo-banc-sound, osmo-banc-perf
+ osmo-banc-sound, python3
+Provides: osmo-banc-perf
+Conflicts: osmo-banc-perf
 Breaks: osmo-norf-dsp
-Replaces: osmo-norf-dsp
+Replaces: osmo-norf-dsp, osmo-banc-perf
 Suggests: curl
 Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk
 Description: The GSM bench with the emulated Calypso phone - without GNU Radio and gr-gsm
@@ -21,8 +23,9 @@ Description: The GSM bench with the emulated Calypso phone - without GNU Radio a
  the network launcher (osmocom), the air of the bench (interface: bridge,
  seed, radio), the OsmocomBB host programs (mobile...), QEMU with the Calypso
  machine and qosmocon, the emulated C54x DSP (c54x_exe, dspcon), a live
- microphone for the voice (osmo-banc-sound), the real-time priority of the
- chain (osmo-banc-perf).
+ microphone for the voice (osmo-banc-sound), and the real time of the chain:
+ the osmo-banc-perf service (banc-rt), enabled at install, settings in
+ /etc/default/osmo-banc-perf.
  The osmo-all command starts all of it in one tmux session.
  The configurations are installed rendered by osmo-banc-operator, at install.
  No GNU Radio, no gr-gsm: that is the package osmo-all. The Osmocom network
@@ -36,7 +39,7 @@ Package: osmo-grgsm
 Architecture: all
 Depends: ${misc:Depends}, tmux, osmo-banc-operator, osmo-banc-pbx, osmo-banc-interface,
  osmocom-bb-host, qosmo, osmo-banc-repo, osmo-bts-trx, osmo-sip-connector,
- osmo-banc-sound, osmo-banc-perf, gr-gsm, grgsm-exe, gnuradio, gr-osmosdr
+ osmo-banc-sound, gr-gsm, grgsm-exe, gnuradio, gr-osmosdr
 Suggests: curl
 Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk
 Description: The GSM bench with the gr-gsm layer 1 - without the emulated C54x DSP
@@ -45,8 +48,7 @@ Description: The GSM bench with the gr-gsm layer 1 - without the emulated C54x D
  grgsm-exe (the gr-gsm flavoured layer 1 of the Calypso), GNU Radio and
  gr-osmosdr (Ubuntu's). The radio of the interface serves the air of the bench
  as I/Q over rtl_tcp: grgsm_capture, grgsm_livemon, grgsm_decode run on it as
- on real air. A live microphone for the voice (osmo-banc-sound), the
- real-time priority of the chain (osmo-banc-perf).
+ on real air. A live microphone for the voice (osmo-banc-sound).
  The Osmocom network services come from Osmocom's own repository, configured
  by osmo-banc-repo: osmo-bts-trx and osmo-sip-connector are required, the
  others recommended.

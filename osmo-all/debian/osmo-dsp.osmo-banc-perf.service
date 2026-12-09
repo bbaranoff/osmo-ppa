@@ -1,0 +1,16 @@
+[Unit]
+Description=GSM bench: real-time priority for the chain (c54x_exe, QEMU, bridge, voice), with its guard
+Documentation=man:banc-rt(1)
+After=multi-user.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/osmo-banc-perf
+ExecStart=/usr/bin/banc-rt veille
+# the watcher itself must not be starved by the load it corrects
+Nice=-5
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
