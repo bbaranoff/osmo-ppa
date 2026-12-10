@@ -6,8 +6,9 @@
 #       always:     interface, osmocom, dspcon, qosmocon, then mobile
 #       --rom-ti    (default) the DSP runs the TI ROM (dspcon --dl-rom-web, ~/.cache/dspcon/rom)
 #       --rom-free  the DSP runs the free ROM (c54x_exe rom-libre/images: $DSPCON_ROM_LIBRE,
-#                   else /opt/GSM/c54x_exe/rom-libre/images); no vocoder in it: speech is
-#                   vocoded on the host (gapk in the mobile, CALYPSO_VSP=0, PULSE_LATENCY_MSEC=20)
+#                   else /opt/GSM/c54x_exe/rom-libre/images); it vocodes itself (FR, voice port:
+#                   CALYPSO_VSP=1, the mobile with io-handler l1phy, no gapk). CALYPSO_VSP=0: the
+#                   host vocodes (gapk in the mobile, PULSE_LATENCY_MSEC=20)
 #       --no-rom    no DSP at all: no dspcon, qosmocon -D none, the layer 1 is the gr-gsm one of QEMU
 #       ccch_scan   ccch_scan INSTEAD of mobile (both take the layer 2 socket of qosmocon)
 #       pbx         also Asterisk and osmo-sip-connector (calls to 600, SIP)
@@ -73,14 +74,25 @@ if [ "$rom" = libre ]; then
     ROMD="${DSPCON_ROM_LIBRE:-/opt/GSM/c54x_exe/rom-libre/images}"
     [ -s "$ROMD/calypso_dsp.PROM0.bin" ] || { echo "osmo-all : la ROM libre manque ($ROMD/calypso_dsp.PROM0.bin) - c54x_exe : rom-libre/construire.sh, ou DSPCON_ROM_LIBRE=..." >&2; exit 1; }
     DSPCON_ARGS="-r $ROMD"
-    # THE VOICE WITH THE FREE ROM: it has no vocoder (it carries the 260-bit FR frames, not PCM),
-    # so the vocoder runs on the host: CALYPSO_VSP=0, and the mobile with io-handler gapk (a copy
-    # of its configuration, $MOBILE_CFG is left as it is). gapk plays and records through ALSA ->
-    # PulseAudio (libasound2-plugins), the server of the desktop session when root has none.
-    # PULSE_LATENCY_MSEC=20: with the default latency the capture comes in 250 ms chunks, the
-    # mobile blocks on it and sends its frames 13 at a time; the firmware keeps 4 (l23_api.c,
-    # « dropping traffic frame ») and the ROM codes silence for the rest - choppy speech.
-    export CALYPSO_VSP="${CALYPSO_VSP:-0}"
+    # THE VOICE WITH THE FREE ROM: it vocodes itself (rom-libre/vocodeur.s, FR, bit-exact with
+    # libgsm), on the voice port of the Calypso: CALYPSO_VSP=1 (qemu and c54x_exe model the port,
+    # interface starts pont/vsp_audio.py to PulseAudio), and the mobile with io-handler l1phy (a
+    # copy of its configuration, $MOBILE_CFG is left as it is): it sends no frame and lifts the
+    # vocoder mutes, the ROM codes the microphone and plays the frames it receives.
+    export CALYPSO_VSP="${CALYPSO_VSP:-1}"
+    if [ "$CALYPSO_VSP" = 1 ] && [ "$l23" = mobile ] && [ -r "$MOBILE_CFG" ]; then
+        mkdir -p "$LOGS"
+        awk '/^[[:space:]]*(io-handler|io-tch-format|alsa-output-dev|alsa-input-dev)[[:space:]]/ { next }
+             { print }
+             /^[[:space:]]*tch-voice[[:space:]]*$/ { print "  io-handler l1phy" }' "$MOBILE_CFG" > "$LOGS/mobile-l1phy.cfg"
+        grep -q "io-handler l1phy" "$LOGS/mobile-l1phy.cfg" && MOBILE_CFG="$LOGS/mobile-l1phy.cfg" \
+            || echo "osmo-all : pas de bloc tch-voice dans $MOBILE_CFG : le mobile garde son io-handler" >&2
+    fi
+    # CALYPSO_VSP=0: the vocoder on the host, the mobile with io-handler gapk. gapk plays and
+    # records through ALSA -> PulseAudio (libasound2-plugins), the server of the desktop session
+    # when root has none. PULSE_LATENCY_MSEC=20: with the default latency the capture comes in
+    # 250 ms chunks, the mobile blocks on it and sends its frames 13 at a time; the firmware keeps
+    # 4 (l23_api.c, « dropping traffic frame ») and the ROM codes silence for the rest.
     if [ "$CALYPSO_VSP" = 0 ] && [ "$l23" = mobile ] && [ -r "$MOBILE_CFG" ]; then
         mkdir -p "$LOGS"
         # tch-voice: io-handler gapk FIRST (the mobile refuses io-tch-format and alsa-* before it),
