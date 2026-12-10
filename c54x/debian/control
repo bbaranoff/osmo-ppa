@@ -3,7 +3,7 @@ Section: net
 Priority: optional
 Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
 Build-Depends: debhelper-compat (= 13), pkg-config, python3, autoconf, automake, libtool,
- libtalloc-dev, libsctp-dev
+ libtalloc-dev, libsctp-dev, binutils-source, bison, flex, xz-utils
 Standards-Version: 4.6.2
 Homepage: https://github.com/bbaranoff/c54x_exe
 Rules-Requires-Root: no

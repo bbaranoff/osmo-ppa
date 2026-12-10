@@ -26,4 +26,7 @@ while read -r name url sha; do
     esac
 done < "$HERE/SOURCES"
 rm -f "$D"/c54x_exe/rom/calypso_dsp.{DROM,PDROM,PROM0,PROM1,PROM2,PROM3}.bin "$D"/c54x_exe/rom/*.txt   # never the ROM
+# the free ROM as built here (rom-libre-images/COMMIT): shipped when the build of debian/rules
+# (tic54x binutils from binutils-source) fails or gives other bytes
+rm -rf "$D/rom-libre-images"; cp -r "$HERE/rom-libre-images" "$D/"
 rm -rf "$D/debian"; cp -r "$HERE/debian" "$D/"

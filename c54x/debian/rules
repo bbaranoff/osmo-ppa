@@ -25,6 +25,22 @@ override_dh_auto_build:
 		OSMO="$$(pkg-config --static --cflags --libs libosmocoding libosmocore)" c54x_exe dspcon
 	rm -f grgsm_exe/grgsm_exe
 	$(MAKE) -C grgsm_exe QOSMO=$(CURDIR) CFLAGS="$(OPT)"
+	# The free ROM (c54x_exe/rom-libre, our own C54x assembly): built with tic54x-coff binutils made
+	# from binutils-source. The result must be the bytes built upstream (rom-libre-images); if the
+	# build fails or differs, those images are shipped instead, with a message in the build log.
+	rm -rf _tic _rom; mkdir -p _tic
+	if ( set -e; cd _tic; tar -xJf $$(ls /usr/src/binutils/binutils-*.tar.xz | head -1); \
+	     ./binutils-*/configure --target=tic54x-coff --disable-nls --disable-werror --disable-gold \
+	       --disable-gprof --disable-gprofng --disable-gdb --disable-gdbserver --disable-sim MAKEINFO=true; \
+	     $(MAKE) $(J) all-gas all-ld all-binutils MAKEINFO=true ) > _tic.log 2>&1 \
+	   && TIC54X_BUILD=$(CURDIR)/_tic sh c54x_exe/rom-libre/construire.sh $(CURDIR)/_rom \
+	   && cmp -s _rom/SHA256SUMS rom-libre-images/SHA256SUMS; then \
+	  echo "rom-libre: built here with tic54x binutils, identical to rom-libre-images"; \
+	else \
+	  tail -20 _tic.log || true; \
+	  echo "rom-libre: NOT built here (tic54x build failed or other bytes): shipping rom-libre-images ($$(cat rom-libre-images/COMMIT))"; \
+	  rm -rf _rom; mkdir -p _rom; cp rom-libre-images/calypso_dsp.*.bin rom-libre-images/rom.sym rom-libre-images/SHA256SUMS _rom/; \
+	fi
 
 override_dh_auto_install:
 	set -e; c=debian/c54x-exe; install -d $$c/opt/GSM/c54x_exe/tools $$c/opt/GSM/c54x_exe/rom $$c/usr/bin; \
@@ -32,10 +48,11 @@ override_dh_auto_install:
 	install -m755 c54x_exe/tools/dsp_txt2bin.py $$c/opt/GSM/c54x_exe/tools/; \
 	install -m644 c54x_exe/rom/SHA256SUMS.* c54x_exe/rom/calypso_dsp.Registers.bin $$c/opt/GSM/c54x_exe/rom/; \
 	install -m755 c54x_exe/rom/fetch-rom.sh $$c/opt/GSM/c54x_exe/rom/; \
+	install -d $$c/opt/GSM/c54x_exe/rom-libre/images; install -m644 _rom/* $$c/opt/GSM/c54x_exe/rom-libre/images/; \
 	ln -s /opt/GSM/c54x_exe/dspcon $$c/usr/bin/dspcon; ln -s /opt/GSM/c54x_exe/c54x_exe $$c/usr/bin/c54x_exe; \
 	g=debian/grgsm-exe; install -d $$g/usr/bin; install -m755 grgsm_exe/grgsm_exe $$g/usr/bin/; \
-	! find debian/c54x-exe debian/grgsm-exe -name 'calypso_dsp.*ROM*.bin' -o -name '*dump*.txt' -o -name 'layer1*' | grep .
+	! find debian/c54x-exe debian/grgsm-exe \( -name 'calypso_dsp.*ROM*.bin' -not -path '*/rom-libre/images/*' \) -o -name '*dump*.txt' -o -name 'layer1*' | grep .   # never the TI ROM (the free one is ours)
 
 
 override_dh_auto_clean:
-	rm -rf _deps
+	rm -rf _deps _tic _rom _tic.log
