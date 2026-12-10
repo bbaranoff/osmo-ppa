@@ -1,9 +1,13 @@
 #!/bin/bash
 # osmo-all - the whole bench, started in one tmux session (2026-12-06).
 #
-#   osmo-all [ccch_scan] [pbx] [grgsm] [tmux]     interface osmocom dspcon qosmocon mobile | [ccch_scan] [pbx] [grgsm] [tmux]
+#   osmo-all [--rom-ti|--rom-free|--no-rom] [ccch_scan] [pbx] [grgsm] [tmux]
 #
 #       always:     interface, osmocom, dspcon, qosmocon, then mobile
+#       --rom-ti    (default) the DSP runs the TI ROM (dspcon --dl-rom-web, ~/.cache/dspcon/rom)
+#       --rom-free  the DSP runs the free ROM (c54x_exe rom-libre/images: $DSPCON_ROM_LIBRE,
+#                   else /opt/GSM/c54x_exe/rom-libre/images)
+#       --no-rom    no DSP at all: no dspcon, qosmocon -D none, the layer 1 is the gr-gsm one of QEMU
 #       ccch_scan   ccch_scan INSTEAD of mobile (both take the layer 2 socket of qosmocon)
 #       pbx         also Asterisk and osmo-sip-connector (calls to 600, SIP)
 #       grgsm       also grgsm livemon on the radio of the interface
@@ -30,7 +34,7 @@ fenetre() {   # NAME COMMAND: its own window (stays open when the command ends),
     NOMS+=("$1")
 }
 case "${1:-}" in
-    -h|--help) sed -n '2,18p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -uo/{/^set -uo/!p}' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     attach) exec tmux attach -t "$S" ;;
     stop)   tmux kill-session -t "$S" 2>/dev/null && echo "osmo-all : session $S fermée (mobile, qosmocon, dspcon)"
             command -v pbx >/dev/null && pbx status >/dev/null 2>&1 && pbx stop
@@ -39,19 +43,27 @@ case "${1:-}" in
             if tmux has-session -t "$S" 2>/dev/null; then echo "osmo-all : session $S :"; tmux list-windows -t "$S" -F '  #{window_name}  #{pane_current_command}#{?pane_dead, (terminé),}'
             else echo "osmo-all : pas de session $S"; fi; exit 0 ;;
 esac
-pbx=0; grgsm=0; attach=0; l23=mobile
+pbx=0; grgsm=0; attach=0; l23=mobile; rom=ti
 for a in "$@"; do case "$a" in
     pbx|--pbx) pbx=1 ;; grgsm|--grgsm) grgsm=1 ;; ccch_scan|--ccch_scan) l23=ccch_scan ;; mobile) l23=mobile ;;
+    --rom-ti) rom=ti ;; --rom-free|--rom-libre) rom=libre ;; --no-rom) rom=aucune ;;
     tmux|--tmux|--attach) attach=1 ;; --no-attach) attach=0 ;; start|osmocom|interface|dspcon|qosmocon) ;;
-    *) echo "osmo-all : « $a » inconnu (ccch_scan, pbx, grgsm, tmux ; --help)" >&2; exit 2 ;; esac; done
-role "osmo-all : tout le banc dans un tmux - interface, osmocom, dspcon, qosmocon, $l23"
-besoin tmux osmocom interface dspcon qosmocon "$l23"
+    *) echo "osmo-all : « $a » inconnu (--rom-ti, --rom-free, --no-rom, ccch_scan, pbx, grgsm, tmux ; --help)" >&2; exit 2 ;; esac; done
+case $rom in ti) DSP="dspcon (ROM TI)" ;; libre) DSP="dspcon (ROM libre)" ;; *) DSP="sans DSP (couche 1 gr-gsm)" ;; esac
+role "osmo-all : tout le banc dans un tmux - interface, osmocom, $DSP, qosmocon, $l23"
+besoin tmux osmocom interface qosmocon "$l23"; [ "$rom" = aucune ] || besoin dspcon
 # the DSP ROM: dspcon --dl-rom-web puts it in ~/.cache/dspcon/rom, and dspcon alone looks in
 # $GSM_ROOT (« ROM missing »: the DSP runs nothing, the mobile never finds the cell)
-ROMD="${DSPCON_ROM:-$HOME/.cache/dspcon/rom}"; DSPCON_ARGS=""
-if [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
+ROMD="${DSPCON_ROM:-$HOME/.cache/dspcon/rom}"; DSPCON_ARGS=""; QOSMOCON_ARGS=""
+if [ "$rom" = libre ]; then
+    ROMD="${DSPCON_ROM_LIBRE:-/opt/GSM/c54x_exe/rom-libre/images}"
+    [ -s "$ROMD/calypso_dsp.PROM0.bin" ] || { echo "osmo-all : la ROM libre manque ($ROMD/calypso_dsp.PROM0.bin) - c54x_exe : rom-libre/construire.sh, ou DSPCON_ROM_LIBRE=..." >&2; exit 1; }
+    DSPCON_ARGS="-r $ROMD"
+elif [ "$rom" = aucune ]; then
+    QOSMOCON_ARGS="-D none"
+elif [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
 elif [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
-    echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (télécharge, puis s'arrête)" >&2; exit 1
+    echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (télécharge, puis s'arrête) ; ou --rom-free, --no-rom" >&2; exit 1
 fi
 tmux has-session -t "$S" 2>/dev/null && { echo "osmo-all : session $S déjà là (osmo-all attach, osmo-all stop)" >&2; exit 1; }
 # interface first: it is the transceiver of osmo-bts-trx, the BTS of osmocom does not start without it
@@ -74,10 +86,14 @@ DSP_SOCK="${CALYPSO_DSP_SOCK:-/tmp/calypso_dsp.sock}"; L2_SOCK=/tmp/osmocom_l2
 pgrep -x c54x_exe >/dev/null 2>&1 || rm -f "$DSP_SOCK"
 pgrep -x qosmocon >/dev/null 2>&1 || rm -f "$L2_SOCK"
 ecoute="ss -lxH 2>/dev/null | grep -qw --"   # a socket somebody listens on (no quote: fenetre wraps in '...')
-fenetre dspcon "dspcon $DSPCON_ARGS"
 # qosmocon waits for the socket of the DSP (c54x_exe has loaded its ROM), the mobile for the
-# layer 2 socket of qosmocon, listening
-fenetre qosmocon "for i in \$(seq 300); do $ecoute $DSP_SOCK && break; sleep 0.2; done; qosmocon"
+# layer 2 socket of qosmocon, listening. --no-rom: no DSP, qosmocon at once with -D none.
+if [ "$rom" = aucune ]; then
+    fenetre qosmocon "qosmocon $QOSMOCON_ARGS"
+else
+    fenetre dspcon "dspcon $DSPCON_ARGS"
+    fenetre qosmocon "for i in \$(seq 300); do $ecoute $DSP_SOCK && break; sleep 0.2; done; qosmocon"
+fi
 attente="for i in \$(seq 600); do $ecoute $L2_SOCK && break; sleep 0.2; done; sleep 1"
 if [ "$l23" = mobile ]; then fenetre mobile "$attente; mobile -c $MOBILE_CFG"
 else fenetre ccch_scan "$attente; ccch_scan -a ${OSMO_ALL_ARFCN:-1} -i 127.0.0.1"; fi
