@@ -10,6 +10,7 @@
 #                   CALYPSO_VSP=1, the mobile with io-handler l1phy, no gapk). CALYPSO_VSP=0: the
 #                   host vocodes (gapk in the mobile, PULSE_LATENCY_MSEC=20)
 #       --no-rom    no DSP at all: no dspcon, qosmocon -D none, the layer 1 is the gr-gsm one of QEMU
+#                   (gr-gsm mode: interface --grgsm, the bridge feeds it GSMTAP 4730/4731)
 #       ccch_scan   ccch_scan INSTEAD of mobile (both take the layer 2 socket of qosmocon)
 #       pbx         also Asterisk and osmo-sip-connector (calls to 600, SIP)
 #       grgsm       also grgsm livemon on the radio of the interface
@@ -129,7 +130,10 @@ if [ "$l23" = mobile ] && ss -ltnH 2>/dev/null | grep -q '127.0.0.1:4247 '; then
     echo "osmo-all : le port 4247 (VTY du mobile) est déjà pris : $(ss -ltnpH 2>/dev/null | grep '127.0.0.1:4247 ' | grep -o 'users:.*') - osmo-all stop" >&2; exit 1
 fi
 # interface first: it is the transceiver of osmo-bts-trx, the BTS of osmocom does not start without it
-interface || exit 1
+# --no-rom: the bridge to the gr-gsm layer 1 of QEMU (pont.py, GSMTAP 4730/4731): with the DSP bridge
+# (pont_dsp.py) nothing feeds QEMU and the mobile never finds the cell (« FBSB RESP: result=255 »).
+# interface restarts a bridge left in the other mode.
+if [ "$rom" = aucune ]; then interface --grgsm || exit 1; else interface || exit 1; fi
 osmocom || exit 1
 [ "$pbx" = 1 ] && { command -v pbx >/dev/null && pbx || echo "osmo-all : pbx absent ou en échec" >&2; }
 mkdir -p "$LOGS"; NOMS=()
