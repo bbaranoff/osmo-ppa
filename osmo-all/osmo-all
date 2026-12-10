@@ -6,7 +6,8 @@
 #       always:     interface, osmocom, dspcon, qosmocon, then mobile
 #       --rom-ti    (default) the DSP runs the TI ROM (dspcon --dl-rom-web, ~/.cache/dspcon/rom)
 #       --rom-free  the DSP runs the free ROM (c54x_exe rom-libre/images: $DSPCON_ROM_LIBRE,
-#                   else /opt/GSM/c54x_exe/rom-libre/images)
+#                   else /opt/GSM/c54x_exe/rom-libre/images); no vocoder in it: speech is
+#                   vocoded on the host (gapk in the mobile, CALYPSO_VSP=0, PULSE_LATENCY_MSEC=20)
 #       --no-rom    no DSP at all: no dspcon, qosmocon -D none, the layer 1 is the gr-gsm one of QEMU
 #       ccch_scan   ccch_scan INSTEAD of mobile (both take the layer 2 socket of qosmocon)
 #       pbx         also Asterisk and osmo-sip-connector (calls to 600, SIP)
@@ -29,7 +30,12 @@ besoin() { local c; for c in "$@"; do command -v "$c" >/dev/null 2>&1 || { echo 
 LOGS="${OSMO_ALL_LOGS:-/tmp/osmo-all}"
 fenetre() {   # NAME COMMAND: its own window (stays open when the command ends), copied to $LOGS/NAME.log
     : > "$LOGS/$1.log"
-    tmux new-window -d -t "$S:" -n "$1" "bash -c '$2; echo; echo \"[$1 terminé] Entrée pour fermer\"; read _'"
+    # the bench's variables go with -e: a window takes the environment of the tmux SERVER, not
+    # ours, and the server is often already there (the session of the network), started without
+    # them (CALYPSO_VSP=0 of --rom-free, CALYPSO_ARM_VEILLE, PULSE_*... were lost)
+    local v tenv=()
+    for v in $(compgen -e); do case $v in CALYPSO_*|PULSE_*|PONT_*|DSPCON_*|MONTANT_*|QOSMO*|BANC_*|VSP_*|VOIX) tenv+=(-e "$v=${!v}") ;; esac; done
+    tmux new-window -d "${tenv[@]}" -t "$S:" -n "$1" "bash -c '$2; echo; echo \"[$1 terminé] Entrée pour fermer\"; read _'"
     tmux pipe-pane -t "$S:$1" "cat >> $LOGS/$1.log"
     NOMS+=("$1")
 }
@@ -37,6 +43,14 @@ case "${1:-}" in
     -h|--help) sed -n '2,/^set -uo/{/^set -uo/!p}' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     attach) exec tmux attach -t "$S" ;;
     stop)   tmux kill-session -t "$S" 2>/dev/null && echo "osmo-all : session $S fermée (mobile, qosmocon, dspcon)"
+            # the session's SIGHUP is not always enough: a mobile blocked in ALSA at exit stays,
+            # orphaned, and keeps its VTY port (4247: « Address already in use » at the next start).
+            # What is left of the bench after 3 s gets SIGTERM, then SIGKILL.
+            restes() { local n; for n in mobile ccch_scan qosmocon qemu-system-arm dspcon c54x_exe; do pgrep -x "$n"; done; }
+            for i in $(seq 15); do [ -z "$(restes)" ] && break; sleep 0.2; done
+            r="$(restes)"; [ -n "$r" ] && { echo "osmo-all : restes du banc arrêtés : $(echo $r)"; kill $r 2>/dev/null
+                for i in $(seq 15); do [ -z "$(restes)" ] && break; sleep 0.2; done
+                r="$(restes)"; [ -n "$r" ] && { echo "osmo-all : SIGKILL : $(echo $r)"; kill -9 $r 2>/dev/null; }; }
             command -v pbx >/dev/null && pbx status >/dev/null 2>&1 && pbx stop
             osmocom stop; interface stop; exit 0 ;;
     status) osmocom status; interface status; command -v pbx >/dev/null && pbx status
@@ -59,6 +73,38 @@ if [ "$rom" = libre ]; then
     ROMD="${DSPCON_ROM_LIBRE:-/opt/GSM/c54x_exe/rom-libre/images}"
     [ -s "$ROMD/calypso_dsp.PROM0.bin" ] || { echo "osmo-all : la ROM libre manque ($ROMD/calypso_dsp.PROM0.bin) - c54x_exe : rom-libre/construire.sh, ou DSPCON_ROM_LIBRE=..." >&2; exit 1; }
     DSPCON_ARGS="-r $ROMD"
+    # THE VOICE WITH THE FREE ROM: it has no vocoder (it carries the 260-bit FR frames, not PCM),
+    # so the vocoder runs on the host: CALYPSO_VSP=0, and the mobile with io-handler gapk (a copy
+    # of its configuration, $MOBILE_CFG is left as it is). gapk plays and records through ALSA ->
+    # PulseAudio (libasound2-plugins), the server of the desktop session when root has none.
+    # PULSE_LATENCY_MSEC=20: with the default latency the capture comes in 250 ms chunks, the
+    # mobile blocks on it and sends its frames 13 at a time; the firmware keeps 4 (l23_api.c,
+    # « dropping traffic frame ») and the ROM codes silence for the rest - choppy speech.
+    export CALYPSO_VSP="${CALYPSO_VSP:-0}"
+    if [ "$CALYPSO_VSP" = 0 ] && [ "$l23" = mobile ] && [ -r "$MOBILE_CFG" ]; then
+        mkdir -p "$LOGS"
+        # tch-voice: io-handler gapk FIRST (the mobile refuses io-tch-format and alsa-* before it),
+        # then the three gapk settings; the old copies of these four lines are dropped
+        # io-tch-format ti: the firmware copies the 33 bytes as they are into a_du_1 / out of a_dd_0,
+        # and the DSP (TI ROM as free ROM) holds them in TI order (d0..d181, 4 null bits, d182..d259).
+        # With rtp every frame was read in the wrong bit order both ways: valid codewords, the BTS
+        # decodes them without error, and the speech comes out as noise (checked: BTS uplink RTP ==
+        # TI->RTP of each mobile frame, 299/299).
+        OSMO_ALL_ALSA_OUT="${OSMO_ALL_ALSA_OUT:-default}" OSMO_ALL_ALSA_IN="${OSMO_ALL_ALSA_IN:-default}" \
+        awk '/^[[:space:]]*(io-handler|io-tch-format|alsa-output-dev|alsa-input-dev)[[:space:]]/ { next }
+             { print }
+             /^[[:space:]]*tch-voice[[:space:]]*$/ { print "  io-handler gapk"; print "  io-tch-format ti"; print "  alsa-output-dev " ENVIRON["OSMO_ALL_ALSA_OUT"]; print "  alsa-input-dev " ENVIRON["OSMO_ALL_ALSA_IN"] }' \
+            "$MOBILE_CFG" > "$LOGS/mobile-gapk.cfg"
+        grep -q "io-handler gapk" "$LOGS/mobile-gapk.cfg" && MOBILE_CFG="$LOGS/mobile-gapk.cfg" \
+            || echo "osmo-all : pas de bloc tch-voice dans $MOBILE_CFG : le mobile garde son io-handler" >&2
+        export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-20}"
+        if [ -z "${PULSE_SERVER:-}" ] && ! pactl info >/dev/null 2>&1; then
+            u="$(id -u "${SUDO_USER:-}" 2>/dev/null)"
+            for s in ${u:+/run/user/$u/pulse/native} /run/user/*/pulse/native; do
+                [ -S "$s" ] && PULSE_SERVER="unix:$s" pactl info >/dev/null 2>&1 && { export PULSE_SERVER="unix:$s"; break; }
+            done
+        fi
+    fi
 elif [ "$rom" = aucune ]; then
     QOSMOCON_ARGS="-D none"
 elif [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
@@ -66,6 +112,10 @@ elif [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
     echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (télécharge, puis s'arrête) ; ou --rom-free, --no-rom" >&2; exit 1
 fi
 tmux has-session -t "$S" 2>/dev/null && { echo "osmo-all : session $S déjà là (osmo-all attach, osmo-all stop)" >&2; exit 1; }
+# a VTY port already taken (a mobile left from a run): the new mobile would stop at once
+if [ "$l23" = mobile ] && ss -ltnH 2>/dev/null | grep -q '127.0.0.1:4247 '; then
+    echo "osmo-all : le port 4247 (VTY du mobile) est déjà pris : $(ss -ltnpH 2>/dev/null | grep '127.0.0.1:4247 ' | grep -o 'users:.*') - osmo-all stop" >&2; exit 1
+fi
 # interface first: it is the transceiver of osmo-bts-trx, the BTS of osmocom does not start without it
 interface || exit 1
 osmocom || exit 1

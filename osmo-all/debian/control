@@ -15,7 +15,8 @@ Depends: ${misc:Depends}, tmux, osmo-banc-operator, osmo-banc-pbx, osmo-banc-int
 Breaks: osmo-norf-dsp
 Replaces: osmo-norf-dsp
 Suggests: curl
-Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk
+Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk,
+ libasound2-plugins, pulseaudio-utils
 Description: The GSM bench with the emulated Calypso phone - without GNU Radio and gr-gsm
  Everything of the PPA for the bench whose phone runs its real DSP code:
  the network launcher (osmocom), the air of the bench (interface: bridge,
@@ -38,7 +39,8 @@ Depends: ${misc:Depends}, tmux, osmo-banc-operator, osmo-banc-pbx, osmo-banc-int
  osmocom-bb-host, qosmo, osmo-banc-repo, osmo-bts-trx, osmo-sip-connector,
  osmo-banc-sound, osmo-banc-perf, gr-gsm, grgsm-exe, gnuradio, gr-osmosdr
 Suggests: curl
-Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk
+Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, asterisk,
+ libasound2-plugins, pulseaudio-utils
 Description: The GSM bench with the gr-gsm layer 1 - without the emulated C54x DSP
  The bench of osmo-dsp without c54x-exe (the emulated C54x DSP, dspcon), with
  the gr-gsm side instead: gr-gsm (the bench's, with its Python environment),
