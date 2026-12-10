@@ -21,7 +21,9 @@
 # Settings (environment, or /etc/default/osmo-banc-sound for the service):
 #   BANC_SON=1               0: the service does nothing
 #   BANC_SON_APPS=parec|gapk|osmo|Loopback   recordings of the bench (application or media name)
-#   BANC_SON_VOLUME=40%      volume given to the new input when it was at 90 % or more ("" = never)
+#   BANC_SON_VOLUME=         volume given to the new input when it was at 90 % or more ("" = never,
+#                            the default: the volume is the user's)
+#   BANC_SON_CONFIRMER=3     consecutive checks of zeros before a recording is moved (veille)
 #   BANC_SON_PERIODE=5       seconds between two checks (veille)
 #   BANC_SON_SONDE=0.6       seconds recorded to judge an input
 import os, re, struct, subprocess, sys, time
@@ -29,7 +31,13 @@ import os, re, struct, subprocess, sys, time
 E = os.environ
 ACTIF   = E.get("BANC_SON", "1").strip() != "0"
 APPS    = re.compile(E.get("BANC_SON_APPS", "").strip() or r"parec|gapk|osmo|Loopback", re.I)
-VOLUME  = E.get("BANC_SON_VOLUME", "40%").strip()
+VOLUME  = E.get("BANC_SON_VOLUME", "").strip()
+# A short probe of an input that a stream already records sometimes comes back all zeros
+# (PipeWire): acted on at once, the stream of vsp_audio went from one microphone to the other
+# every check, and the volume the user set was put back to 40 %. A recording is now moved only
+# after CONFIRMER zero checks in a row, and never twice.
+CONFIRMER = max(1, int(E.get("BANC_SON_CONFIRMER", "3") or 3))
+_zeros, _deplaces = {}, set()
 PERIODE = float(E.get("BANC_SON_PERIODE", "5") or 5)
 SONDE   = float(E.get("BANC_SON_SONDE", "0.6") or 0.6)
 
@@ -116,7 +124,13 @@ def passe(reparer=True, rapport=True):
         if not APPS.search(nom) or src not in srcs: continue
         cible = srcs[src]
         if etat(cible) is not False:
-            if rapport: print(f"    enregistrement #{sid} ({nom}) <- {cible} : ok"); continue
+            _zeros.pop(sid, None)
+            if rapport: print(f"    enregistrement #{sid} ({nom}) <- {cible} : ok")
+            continue
+        if reparer and not rapport:            # veille: confirm, and move a stream only once
+            if sid in _deplaces: continue
+            _zeros[sid] = _zeros.get(sid, 0) + 1
+            if _zeros[sid] < CONFIRMER: continue
         autre = next((n for n in srcs.values() if n != cible and etat(n)), None)
         if not autre:
             dire(f"#{sid} ({nom}) enregistre {cible}, qui ne donne que des zeros, et aucune autre entree n'a de signal "
@@ -124,6 +138,7 @@ def passe(reparer=True, rapport=True):
         if not reparer:
             dire(f"#{sid} ({nom}) enregistre {cible} (zeros) : banc-son le passerait sur {autre}"); continue
         pactl("move-source-output", sid, autre)
+        _deplaces.add(sid); _zeros.pop(sid, None)
         pactl("set-default-source", autre)
         v = volume_pc(autre)
         if VOLUME and v is not None and v >= 90:

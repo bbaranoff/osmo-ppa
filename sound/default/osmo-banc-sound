@@ -8,7 +8,10 @@
 BANC_SON=1
 # recordings of the bench (application or media name, regular expression)
 BANC_SON_APPS=parec|gapk|osmo|Loopback
-# volume given to the new input when it was at 90 % or more (built-in microphones clip at 100 %); empty: never
-BANC_SON_VOLUME=40%
+# volume given to the new input when it was at 90 % or more (built-in microphones clip at 100 %);
+# empty (default): never, the volume stays the user's
+BANC_SON_VOLUME=
+# consecutive checks of zeros before a recording is moved to another input (each stream once)
+BANC_SON_CONFIRMER=3
 # seconds between two checks
 BANC_SON_PERIODE=5
