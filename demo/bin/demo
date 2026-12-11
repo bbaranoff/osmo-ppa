@@ -20,7 +20,7 @@
 #     3 mobile   mobile, left to register (« service is normal »)
 #   then the round again 1 -> 2 -> 3 -> 4, and in
 #     4 appel    telnet 0 4247: enable, show ms, call 1 600 (Asterisk's echo), call 1 hangup
-#   then the three lines to install it, and « now your time to work » with c54x.org/tp (the TP)
+#   then the three lines to install it, and « now your time to work » with c54x.org/dm (break A5/1, for Nohl)
 # The DSP ROM and the layer 1 firmware are fetched first only when missing (in no package).
 #
 # Settings: DEMO_TAILLE=70x20  DEMO_FRAPPE=0.04 (s per typed character)  DEMO_APPEL=25 (s of call)
@@ -198,8 +198,8 @@ final() {   # the last screen: only the three lines to get it, nothing else
     tmux respawn-pane -k -t "$D:titre" "clear; printf '\\e[?25l'; for i in \$(seq $m); do echo; done; printf '$t'; sleep 3600"
     aller "$D:titre"; pause "${1:-15}"
 }
-a_vous() {  # [2026-12-11] the very last screen: the audience's turn, and where the TP is
-    local u="c54x.org/tp" pad
+a_vous() {  # [2026-12-11] the very last screen: the audience's turn — c54x.org/dm (break A5/1, for Nohl)
+    local u="c54x.org/dm" pad
     pad="$(printf '%*s' $(( (COLS - 11) / 2 )) '')"
     tmux respawn-pane -k -t "$D:titre" "clear; printf '\\e[?25l\\n\\e[1;93m'; figlet -c -w $COLS -f standard 'now your time to work'; printf '\\e[0m\\n\\n${pad}\\e[1;97m${u}\\e[0m\\n'; sleep 3600"
     aller "$D:titre"; pause "${1:-20}"
