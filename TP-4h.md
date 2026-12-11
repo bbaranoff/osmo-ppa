@@ -1,5 +1,7 @@
 # TP : un réseau GSM complet sur un seul PC, sans radio (4 h)
 
+*English version: [https://c54x.org/tp/en/](https://c54x.org/tp/en/)*
+
 Ce TP utilise les paquets du PPA `ppa:pl4ystore/ppa`. Sur un seul ordinateur, on monte :
 
 - un réseau Osmocom complet : STP, HLR, MGW, MSC, BSC et BTS ;
@@ -17,7 +19,7 @@ On finit par passer un appel, échanger des SMS, regarder l'air comme avec une r
 3. suivre une inscription (Location Update) du côté du téléphone et du côté du réseau ;
 4. passer un appel et envoyer un SMS entre deux téléphones ;
 5. lire la voie descendante avec gr-gsm et Wireshark ;
-6. expliquer pourquoi un téléphone dont la clé Ki est fausse est refusé.
+6. dire ce que fait le réseau d'un téléphone dont la clé Ki est fausse, et pourquoi.
 
 ## Prérequis
 
@@ -218,7 +220,7 @@ Pour rejouer l'inscription, redémarrez `mobile` (Ctrl-C, puis relancez-le).
 
 > **Question 4.** Dans Wireshark, retrouvez dans l'ordre : le SI3 de la cellule,
 > le RACH (Channel Request), l'Immediate Assignment, la Location Updating Request,
-> l'Authentication Request (relevez le RAND), l'Authentication Response (relevez le SRES),
+> l'Authentication Request et sa réponse (s'il y en a : relevez alors le RAND et le SRES),
 > puis la Location Updating Accept. Sur quel canal logique passe chacun de ces messages ?
 
 > **Question 5.** Pourquoi le téléphone, une fois inscrit, s'identifie-t-il avec un TMSI plutôt
