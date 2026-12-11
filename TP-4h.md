@@ -1,6 +1,6 @@
 # TP : un réseau GSM complet sur un seul PC, sans radio (4 h)
 
-*[English version](https://c54x.org/tp/en/)*
+*[English version](https://c54x.org/tp_real/en/)*
 
 Ce TP utilise les paquets du PPA `ppa:pl4ystore/ppa`. Sur un seul ordinateur, on monte :
 
@@ -392,7 +392,7 @@ Pour arrêter : `sudo osmo-all stop`.
 Chaque réponse est une valeur lue sur **votre** banc : un VTY, `osmo-msc.log`, Wireshark (GSMTAP, UDP 4729) ou une capture Abis (`sudo tcpdump -i lo -w abis.pcap 'tcp port 3002 or tcp port 3003'`).
 Indiquez pour chaque valeur **où** vous l'avez lue. Une valeur sans sa source ne compte pas.
 
-**Format de rendu.** Remplissez la fiche vierge [fiche.txt](https://c54x.org/tp/fiche.txt) : une ligne par valeur, `clé = valeur ; source`. Par exemple `R1.ci_hex = 0x1234 ; show cell 1` (valeur inventée). Les messages s'écrivent en majuscules, les listes séparées par des virgules ; pour R11, le sens se note par `>` (MS→réseau, après le nom) ou `<` (réseau→MS, avant le nom).
+**Format de rendu.** Remplissez la fiche vierge [fiche.txt](https://c54x.org/tp_real/fiche.txt) : une ligne par valeur, `clé = valeur ; source`. Par exemple `R1.ci_hex = 0x1234 ; show cell 1` (valeur inventée). Les messages s'écrivent en majuscules, les listes séparées par des virgules ; pour R11, le sens se note par `>` (MS→réseau, après le nom) ou `<` (réseau→MS, avant le nom).
 
 ### 8.1 La cellule
 
@@ -434,6 +434,10 @@ Indiquez pour chaque valeur **où** vous l'avez lue. Une valeur sans sa source n
   Quel octet de cause porte le Reject (en hexadécimal) ?
   Calculez le SRES que le HLR attendait pour ce RAND, avec COMP128v1 et le Ki faux (`osmo-auc-gen -2 -a comp128v1 -k <Ki> -r <RAND>`, paquet `libosmocore-utils`).
 - **R15.** Refaites R14 avec le **bon** Ki : relevez le nouveau RAND, calculez le SRES attendu avec le Ki du plan (`…dd0201`). Le résultat change-t-il ? Que pouvez-vous en déduire sur la SIM de test d'OsmocomBB, ou sur la voie montante du banc ?
+
+### 8.6 Les identités
+
+- **R16.** L'IMSI et le MSISDN du téléphone 1, puis ceux du téléphone 2. De quel numéro vient le SMS reçu par le téléphone 2 (`/root/.osmocom/bb/sms.txt`) ?
 
 ---
 

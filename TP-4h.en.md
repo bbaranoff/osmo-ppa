@@ -1,6 +1,6 @@
 # Lab: a complete GSM network on one PC, with no radio (4 h)
 
-*[Version française](https://c54x.org/tp/)*
+*[Version française](https://c54x.org/tp_real/)*
 
 This lab uses the packages of the PPA `ppa:pl4ystore/ppa`. On a single computer, you build:
 
@@ -392,7 +392,7 @@ To stop: `sudo osmo-all stop`.
 Each answer is a value read on **your** bench: a VTY, `osmo-msc.log`, Wireshark (GSMTAP, UDP 4729) or an Abis capture (`sudo tcpdump -i lo -w abis.pcap 'tcp port 3002 or tcp port 3003'`).
 For each value, say **where** you read it. A value without its source does not count.
 
-**Hand-in format.** Fill in the blank sheet [fiche.txt](https://c54x.org/tp/en/fiche.txt): one line per value, `key = value ; source`. For example `R1.ci_hex = 0x1234 ; show cell 1` (a made-up value). Messages in capitals, lists separated by commas; for R11, write the direction with `>` (MS→network, after the name) or `<` (network→MS, before the name).
+**Hand-in format.** Fill in the blank sheet [fiche.txt](https://c54x.org/tp_real/en/fiche.txt): one line per value, `key = value ; source`. For example `R1.ci_hex = 0x1234 ; show cell 1` (a made-up value). Messages in capitals, lists separated by commas; for R11, write the direction with `>` (MS→network, after the name) or `<` (network→MS, before the name).
 
 ### 8.1 The cell
 
@@ -434,6 +434,10 @@ For each value, say **where** you read it. A value without its source does not c
   Which cause byte does the Reject carry (in hexadecimal)?
   Compute the SRES the HLR expected for this RAND, with COMP128v1 and the wrong Ki (`osmo-auc-gen -2 -a comp128v1 -k <Ki> -r <RAND>`, package `libosmocore-utils`).
 - **R15.** Do R14 again with the **right** Ki: read the new RAND, compute the expected SRES with the plan's Ki (`…dd0201`). Does the result change? What can you deduce about OsmocomBB's test SIM, or about the bench's uplink?
+
+### 8.6 The identities
+
+- **R16.** The IMSI and MSISDN of phone 1, then those of phone 2. From which number does the text message received by phone 2 come (`/root/.osmocom/bb/sms.txt`)?
 
 ---
 

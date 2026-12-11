@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TP banc GSM sans radio : votre variante</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&family=Barlow:wght@400;600&family=IBM+Plex+Mono&display=swap">
+<style>
+  html{background:#131018}
+  body{margin:0 auto;max-width:900px;padding:32px 20px 80px;background:#131018;color:#efe6d2;font:17px/1.6 Barlow,-apple-system,"Segoe UI",sans-serif}
+  h1{font-family:Rye,serif;color:#e0653a;font-weight:400;line-height:1.2;margin-bottom:.2em}
+  h2{font-family:Rye,serif;font-weight:400;border-bottom:1px solid rgba(239,230,210,.14);padding-bottom:4px;margin-top:2em}
+  a{color:#a9b7de}
+  code,pre,input{font-family:"IBM Plex Mono",monospace;font-size:.88em}
+  code{background:#1f1a26;padding:1px 5px;border-radius:3px}
+  pre{background:#1c1822;border:1px solid rgba(239,230,210,.14);padding:12px 14px;overflow-x:auto;border-radius:4px}
+  input{background:#1c1822;color:#efe6d2;border:1px solid rgba(239,230,210,.25);border-radius:4px;padding:8px 10px;width:260px}
+  ::placeholder{color:#6e6676;opacity:1}
+  button{font:inherit;font-size:.9em;font-weight:600;padding:6px 12px;border-radius:4px;border:0;background:#a9b7de;color:#131018;cursor:pointer}
+  table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.95em}
+  th,td{border:1px solid rgba(239,230,210,.14);padding:6px 10px;text-align:left}
+  th{background:#1f1a26}
+  .ex{color:#6e6676}
+  .real{display:block;margin:1.2em 0;padding:14px 18px;border-left:3px solid #e0653a;background:#1c1822}
+</style>
+</head>
+<body>
+<h1>TP : un réseau GSM complet sur un seul PC, sans radio</h1>
+<p><b>Votre variante.</b> Chaque élève configure le banc avec <b>ses propres</b> paramètres : Ki, IMSI, MSISDN, IMEI, MNC, LAC, Cell ID, T3212, RXLEV_ACCESS_MIN.
+Ils sont tirés au hasard à partir de votre <b>graine</b> (votre nom, ou le numéro que l'enseignant vous donne). La même graine redonne toujours la même variante.<br>
+<i>Your variant: every student sets up the bench with their own parameters, drawn from their seed.</i></p>
+
+<span class="real">Le déroulé du TP (installation, réseau, téléphone, appel, SMS, air, Ki faux) et ses questions sont ici :
+<a href="/tp_real/"><b>c54x.org/tp_real</b></a> · <a href="/tp_real/en/">English</a>.<br>
+Suivez-le en remplaçant <b>partout</b> les valeurs du banc d'origine par celles de votre variante.</span>
+
+<h2>1. Votre graine</h2>
+<p><input id="graine" placeholder="alice" autocomplete="off"> <button id="tirer">Une graine au hasard</button></p>
+<p id="info" class="ex"></p>
+
+<h2>2. Vos paramètres</h2>
+<table id="params"></table>
+<p>Fixes pour tout le monde : MCC <code>001</code> (réseau de test), ARFCN <code>1</code>, BSIC <code>7</code>.
+Le pont de l'interface ne filtre pas les fréquences : la cellule s'entend sur tous les ARFCN, un autre ARFCN ne serait pas vu tel quel par le téléphone.</p>
+
+<h2>3. Poser la variante sur le banc</h2>
+<p>Après l'installation (partie 1 du TP), et avant de démarrer le téléphone. Les commandes du HLR se tapent dans son VTY.</p>
+<pre id="cmd"></pre>
+<p><button id="copier">Copier les commandes</button></p>
+
+<h2>4. Ce qui change dans le TP</h2>
+<ul id="change"></ul>
+
+<h2>5. Votre fiche de relevés</h2>
+<p>La fiche vierge, avec votre graine en tête : le correcteur en recalcule vos valeurs attendues. Une ligne par valeur, <code>clé = valeur ; source</code>.</p>
+<p><button id="fiche">Télécharger ma fiche</button></p>
+
+<h2>6. Remettre le banc d'origine</h2>
+<pre id="retour"></pre>
+
+<script src="tp-gen.js?v=b1e3634ad3"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let V = null;
+  const graine = () => $("graine").value.trim() || $("graine").placeholder;
+  const ex = () => !$("graine").value.trim();
+  function afficher() {
+    V = variante(graine());
+    const c = ex() ? ' class="ex"' : "";
+    $("info").textContent = ex() ? "exemple : la graine « alice » ; tapez la vôtre" : "";
+    const lignes = [
+      ["MNC", V.mnc, "PLMN 001-" + V.mnc],
+      ["LAC", V.lac + " (0x" + V.lac.toString(16).padStart(4, "0") + ")", ""],
+      ["Cell ID", V.ci + " (0x" + V.ci.toString(16).padStart(4, "0") + ")", ""],
+      ["T3212", V.t3212, (6 * V.t3212) + " min entre deux mises à jour périodiques"],
+      ["RXLEV_ACCESS_MIN", V.ram, (-110 + V.ram) + " dBm"],
+      ["IMSI (téléphone 1)", V.imsi, ""],
+      ["Ki (téléphone 1)", V.ki, "COMP128v1"],
+      ["MSISDN (téléphone 1)", V.msisdn, ""],
+      ["IMEI", V.imei, "version logicielle " + V.sv + " : IMEISV " + V.imeisv],
+      ["IMSI (téléphone 2)", V.imsi2, "l'IMSI du téléphone 1 + 1 (interface instance 2)"],
+      ["Ki (téléphone 2)", V.ki2, "l'octet 15 du Ki remplacé par 02"],
+      ["MSISDN (téléphone 2)", V.msisdn2, "le plan d'interface : 100000 + opérateur × 100 + 2"],
+    ];
+    $("params").innerHTML = "<tr><th>paramètre</th><th>valeur</th><th></th></tr>" +
+      lignes.map(l => `<tr><td>${l[0]}</td><td${c}><code>${l[1]}</code></td><td${c}>${l[2]}</td></tr>`).join("");
+    $("cmd").textContent = commandes(V);
+    $("cmd").className = ex() ? "ex" : "";
+    $("change").innerHTML = [
+      `Partie 2.3 : votre abonné est <code>${V.imsi}</code> (Ki <code>${V.ki}</code>, numéro <code>${V.msisdn}</code>), pas 001010001000001.`,
+      `Partie 4.2 : le téléphone 2 est <code>${V.imsi2}</code>, numéro <code>${V.msisdn2}</code> ; <code>interface instance 2 abonne</code> le crée d'après votre mobile.cfg.`,
+      `Partie 4.3 : le SMS s'envoie au numéro du téléphone 2 : <code>sms 1 ${V.msisdn2} …</code>`,
+      `Partie 6 : le bon Ki du téléphone 2, à remettre, est <code>${V.ki2}</code> (<code>interface instance 2 abonne</code> le fait).`,
+      `Fiche, R1 : CGI <code>001-${V.mnc}-${V.lac}-${V.ci}</code> attendu ; R3 : T3212 ${V.t3212} et RXLEV_ACCESS_MIN ${V.ram} ; R8 : votre IMEISV.`,
+    ].map(t => "<li>" + t + "</li>").join("");
+    const ref = { mnc: "01", ci: 6001, lac: 1, ram: 0, t3212: 5, imei: "358925004942898", sv: "0", imsi: "001010001000001", ki: "00112233445566778899aabbccdd0101" };
+    $("retour").textContent = commandes(Object.assign({}, V, ref)).replace(/^# 3\.[\s\S]*?(?=# 4\.)/m, "");
+  }
+  async function fiche() {
+    const t = await fetch("/tp_real/fiche.txt?v=cd09100f25").then(r => r.text());
+    const b = new Blob([`graine = ${graine()}\n` + t], { type: "text/plain" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `fiche-${graine().replace(/\W+/g, "_")}.txt`; a.click();
+  }
+  $("graine").addEventListener("input", afficher);
+  $("tirer").onclick = () => { $("graine").value = "eleve-" + Math.random().toString(36).slice(2, 8); afficher(); };
+  $("copier").onclick = () => navigator.clipboard.writeText($("cmd").textContent);
+  $("fiche").onclick = fiche;
+  afficher();
+})();
+</script>
+</body>
+</html>
