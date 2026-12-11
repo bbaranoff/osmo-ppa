@@ -1,6 +1,6 @@
 # Lab: a complete GSM network on one PC, with no radio (4 h)
 
-*[Version française](https://c54x.org/tp_real/)*
+*[Version française](https://c54x.org/tp/)* · **Your variant, with your own random values: [c54x.org/tp/gen_seed](https://c54x.org/tp/gen_seed/)**
 
 This lab uses the packages of the PPA `ppa:pl4ystore/ppa`. On a single computer, you build:
 
@@ -392,7 +392,7 @@ To stop: `sudo osmo-all stop`.
 Each answer is a value read on **your** bench: a VTY, `osmo-msc.log`, Wireshark (GSMTAP, UDP 4729) or an Abis capture (`sudo tcpdump -i lo -w abis.pcap 'tcp port 3002 or tcp port 3003'`).
 For each value, say **where** you read it. A value without its source does not count.
 
-**Hand-in format.** Fill in the blank sheet [fiche.txt](https://c54x.org/tp_real/en/fiche.txt): one line per value, `key = value ; source`. For example `R1.ci_hex = 0x1234 ; show cell 1` (a made-up value). Messages in capitals, lists separated by commas; for R11, write the direction with `>` (MS→network, after the name) or `<` (network→MS, before the name).
+**Hand-in format.** Fill in the blank sheet [fiche.txt](https://c54x.org/tp/en/fiche.txt): one line per value, `key = value ; source`. For example `R1.ci_hex = 0x1234 ; show cell 1` (a made-up value). Messages in capitals, lists separated by commas; for R11, write the direction with `>` (MS→network, after the name) or `<` (network→MS, before the name).
 
 ### 8.1 The cell
 

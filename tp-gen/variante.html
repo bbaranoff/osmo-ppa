@@ -1,0 +1,48 @@
+<script src="/tp/tp-gen.js?v=TPGENV"></script>
+<script>
+// tp_real : le TP de /tp, à l'identique, avec les valeurs de la variante de l'élève (?graine=...)
+(() => {
+  const graine = new URLSearchParams(location.search).get("graine");
+  if (!graine || !graine.trim()) { location.replace("/tp/gen_seed/"); return; }
+  const V = variante(graine), en = document.documentElement.lang === "en";
+  const q = "?graine=" + encodeURIComponent(V.graine);
+  const esp = s => s.slice(0, 3) + " " + s.slice(3, 5) + " " + s.slice(5);
+  // the bullets of the plan (part 2.3): the variant's own values
+  for (const li of document.querySelectorAll("li")) {
+    const t = li.textContent;
+    if (/^IMSI/.test(t) && t.includes("00000N"))
+      li.innerHTML = en ? `IMSI: <code>${esp(V.imsi)}</code> for phone 1, <code>${esp(V.imsi2)}</code> (+1) for phone 2;`
+                        : `IMSI : <code>${esp(V.imsi)}</code> pour le téléphone 1, <code>${esp(V.imsi2)}</code> (+1) pour le téléphone 2 ;`;
+    else if (/^Ki/.test(t) && t.includes("00112233445566778899aabbccdd"))
+      li.innerHTML = en ? `Ki: <code>${V.ki}</code> for phone 1; phone 2 has the same with byte 15 set to <code>02</code>;`
+                        : `Ki : <code>${V.ki}</code> pour le téléphone 1 ; le téléphone 2 a le même, avec l'octet 15 à <code>02</code> ;`;
+    else if (/^MSISDN/.test(t) && t.includes("100100 + N"))
+      li.innerHTML = en ? `MSISDN: <code>${V.msisdn}</code> for phone 1, <code>${V.msisdn2}</code> for phone 2.`
+                        : `MSISDN : <code>${V.msisdn}</code> pour le téléphone 1, <code>${V.msisdn2}</code> pour le téléphone 2.`;
+  }
+  // every other occurrence of the reference bench's values, in the text and in the commands
+  const table = [["001010001000001", V.imsi], ["001010001000002", V.imsi2], ["…dd0101", V.ki], ["…dd0201", V.ki2],
+                 ["100101", V.msisdn], ["100102", V.msisdn2]];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    if (n.parentNode.closest("script,style")) continue;
+    let t = n.nodeValue, u = t;
+    for (const [a, b] of table) u = u.split(a).join(b);
+    if (u !== t) n.nodeValue = u;
+  }
+  // the links stay in the variant; the sheet is the student's own, with the seed on top
+  for (const a of document.querySelectorAll("a[href]")) {
+    const h = a.getAttribute("href");
+    if (/\/tp\/en\/?$/.test(h)) a.href = "/tp_real/en/" + q;
+    else if (/\/tp\/?$/.test(h)) a.href = "/tp_real/" + q;
+    else if (/fiche\.txt$/.test(h)) {
+      a.addEventListener("click", async e => {
+        e.preventDefault();
+        const t = await fetch("/tp/fiche.txt?v=FICHEV").then(r => r.text());
+        const b = new Blob([`graine = ${V.graine}\n` + t], { type: "text/plain" });
+        const l = document.createElement("a"); l.href = URL.createObjectURL(b); l.download = `fiche-${V.graine.replace(/\W+/g, "_")}.txt`; l.click();
+      });
+    }
+  }
+})();
+</script>
