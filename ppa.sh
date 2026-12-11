@@ -42,13 +42,13 @@ GSM="${GSM_ROOT:-/opt/GSM}"
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
 # osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
 # operator-full (operator-dsp, operator-grgsm, operator-full; the operator-full command): the metapackage of the migration of
-# osmo-operator to independent packages (operator-full/MIGRATION.md).
+# osmo-operator to independent packages (github.com/bbaranoff/operator-full, MIGRATION.md).
 # [2026-12-09] smsc (gsup-smsc-proto: proto-smsc-daemon, the SMS PDU tools): what osmo-banc-sms starts; without it
 # the HLR has no route for the SMSC and every SMS of a mobile is rejected.
-REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all demo operator-full"
+REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all demo operator-full operator-tools"
 # [2026-12-07] the logical modules taken out of osmo-operator (one repository each, package osmo-banc-<module>,
 # installed into /opt/GSM/<module>): --modules takes them all, --only some. Not in REPOS: their scripts
-# still expect the osmo-operator tree (operator-full/MIGRATION.md).
+# still expect the osmo-operator tree (github.com/bbaranoff/operator-full, MIGRATION.md).
 MODULES="4g build capture ciphering desktop doc dongle fft fleet gapk gprs ism lora-link magnetite node ofono perf rescue scheduler security sim sms ss7 transceiver wan wireguard"
 OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff; BINARY=0; SUFFIX=""; FETCH=0
 while [ $# -gt 0 ]; do
@@ -90,13 +90,21 @@ faits=()
 for r in $REPOS; do
     if [ -x "$HERE/$r/assemble.sh" ]; then
         # a package assembled here ($r/: debian/, SOURCES with pinned commits, patches, VERSION)
-        pkg="$(sed -n 's/^Source: //p' "$HERE/$r/debian/control")"; maint="$(sed -n 's/^Maintainer: //p' "$HERE/$r/debian/control")"
+        # its debian/control: here, or (a folder that only pins a repository: operator-full) in the tree it assembles
+        ctl="$HERE/$r/debian/control"; pre=""
+        if [ ! -f "$ctl" ]; then
+            pre="$WORK/$r/.assemble"; rm -rf "$pre"; mkdir -p "$WORK/$r"
+            if [ "$FETCH" = 1 ]; then GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$pre" --fetch; else GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$pre"; fi
+            ctl="$pre/debian/control"
+        fi
+        pkg="$(sed -n 's/^Source: //p' "$ctl")"; maint="$(sed -n 's/^Maintainer: //p' "$ctl")"
         sha="$(sed -n '1s/^[^ ]* [^ ]* \(.......\).*/\1/p' "$HERE/$r/SOURCES" 2>/dev/null || true)"; [ -n "$sha" ] || sha="$(git -C "$HERE" log -1 --format=%h -- "$r")"; [ -n "$sha" ] || sha=local
         jour="$(git -C "$HERE" log -1 --format=%cd --date=format:%Y%m%d%H%M -- "$r")"; [ -n "$jour" ] || jour="$(date +%Y%m%d%H%M)"
         ver="$(cat "$HERE/$r/VERSION")+git${jour}.${sha}~${SERIES}${REV}${SUFFIX}"
         d="$WORK/$r/$pkg-$ver"; mkdir -p "$WORK/$r"
         # GSM_ROOT: the tree of the bench repositories of this run (--clone: the fresh clones)
-        if [ "$FETCH" = 1 ]; then GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$d" --fetch; else GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$d"; fi
+        if [ -n "$pre" ]; then mv "$pre" "$d"
+        elif [ "$FETCH" = 1 ]; then GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$d" --fetch; else GSM_ROOT="$GSM" "$HERE/$r/assemble.sh" "$d"; fi
         sujet="$r $sha (osmo-ppa/$r)"
     else
     src="$GSM/$r"

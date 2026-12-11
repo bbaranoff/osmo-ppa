@@ -22,7 +22,7 @@ Choose one, apt does the rest (programs, configurations rendered at their places
 | `sudo apt install osmo-dsp` | the same bench without GNU Radio, gr-osmosdr and gr-gsm |
 | `sudo apt install demo` | (osmo-banc-demo) osmo-dsp, asciinema, tmux and the `demo` command: the bench from `apt update` to a call to 600, recorded, readable in a large room |
 | `sudo apt install osmo-grgsm` | the bench with the gr-gsm layer 1 (grgsm-exe, gr-gsm, GNU Radio, gr-osmosdr), without the emulated C54x DSP |
-| `sudo apt install operator-dsp` | exactly what `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` need, as hard dependencies: the bench packages, osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk, pulseaudio-utils, telnet ([operator-full/MIGRATION.md](operator-full/MIGRATION.md)) |
+| `sudo apt install operator-dsp` | exactly what `interface`, `osmocom`, `pbx`, `dspcon`, `qosmocon`, `mobile` need, as hard dependencies: the bench packages, osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-sip-connector, asterisk, pulseaudio-utils, telnet ([operator-full MIGRATION.md](https://github.com/bbaranoff/operator-full/blob/main/MIGRATION.md)) |
 | `sudo apt install operator-grgsm` | the same without c54x-exe (the C54x DSP), plus gr-gsm, grgsm-exe, GNU Radio, gr-osmosdr |
 | `sudo apt install operator-full` | `operator-dsp`, `operator-grgsm` and every other package of the PPA: the launchers, the demo, each `osmo-banc-*` module (the old osmo-operator-full is removed by operator-dsp) |
 
@@ -72,7 +72,7 @@ them, signs them and sends them with `dput`:
 | perf (module, github.com/bbaranoff/perf) | osmo-banc-perf | `banc-rt` and its service: the chain (c54x_exe, QEMU, bridge, voice) in SCHED_RR, the BTS above it (a dependency of osmo-dsp and osmo-grgsm, recommended by c54x-exe) |
 | demo | osmo-banc-demo, demo | `demo/`: the `demo` command (asciinema, tmux, figlet) |
 | osmo-all | osmo-all, osmo-dsp, osmo-grgsm, osmo-banc-repo | `osmo-all/`: the three metapackages, the `osmo-all` command and osmo-banc-repo (Osmocom's repository: `repo/osmocom.list` and its key `repo/osmocom.asc`, expires 2027-12-31) |
-| operator-full | operator-full | `operator-full/`: the metapackage of the migration (one dependency per module of the core, `CORE`) and the `operator-full` command; its Build-Depends are the union of its modules' |
+| operator-full | operator-full | `operator-full/`: pins [operator-full](https://github.com/bbaranoff/operator-full) (the metapackages, the `operator-full` command: install, tools selection, start/stop) |
 
 Ubuntu 24.04 has libosmocore 1.7 and no libosmo-gprs: libosmocore (and libosmo-gprs, osmo-gapk
 for OsmocomBB) are in the sources of `osmocom-bb-host`, `qosmo` and `c54x-exe` and linked statically, so

@@ -1,6 +1,6 @@
 name: install
 # The README, replayed on a blank Ubuntu 24.04 from the PPA itself: apt install osmo-dsp (or osmo-all,
-# or operator-full: the metapackage of the migration, operator-full/MIGRATION.md),
+# or operator-full: the metapackage of the migration, github.com/bbaranoff/operator-full MIGRATION.md),
 # then what apt must have done alone - the commands there, the configurations rendered at their places.
 on:
   workflow_dispatch:
