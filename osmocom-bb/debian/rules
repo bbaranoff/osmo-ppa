@@ -18,11 +18,21 @@ override_dh_auto_build:
 		--disable-libusb --disable-libsctp --disable-libmnl --disable-uring --disable-gnutls \
 		--disable-systemd-logging --disable-utilities --disable-gb --disable-sim --disable-usb \
 		--disable-external-tests && $(MAKE) $(J) && $(MAKE) install
+	# static libosmogsm: COMP128v1 registers through a constructor in auth_comp128v1.o, which nothing
+	# references, so the linker drops the object and the test SIM of mobile never answers an
+	# AUTHENTICATION REQUEST (osmo_auth_gen_vec2 returns -ENOENT, "unsupported auth algo"); no SRES,
+	# no Kc, no A5/1. Put that one object in a mini-archive and link it whole into every host app
+	# (once each, via the configure-time LDFLAGS below). Not the whole libosmogsm: it is pulled
+	# several times on the link line, and --whole-archive on it would include tuak/keccak/a5 more
+	# than once (multiple definition). comp128.o (the table) is dragged in normally by -losmogsm.
+	cd $(P)/lib && mkdir -p .a3a8 && cd .a3a8 && ar x ../libosmogsm.a auth_comp128v1.o && ar rcs ../libosmoa3a8.a auth_comp128v1.o && ranlib ../libosmoa3a8.a
 	cd deps/libosmo-gprs && autoreconf -fi && ./configure $(STATIC) && $(MAKE) $(J) && $(MAKE) install
 	cd deps/osmo-gapk && autoreconf -fi && ./configure $(STATIC) && $(MAKE) $(J) && $(MAKE) install
 	# static gapk: its .pc names none of the libraries it calls
 	sed -i 's|^Libs: .*|& -lgsm -lopencore-amrnb -lasound -ltalloc|' $(P)/lib/pkgconfig/libosmogapk.pc
-	$(MAKE) -C src nofirmware
+	# The host apps' own configure captures this LDFLAGS; each link then force-keeps the comp128
+	# object exactly once. Keep the build's hardening flags too.
+	LDFLAGS="$$(dpkg-buildflags --get LDFLAGS) -L$(P)/lib -Wl,--whole-archive -losmoa3a8 -Wl,--no-whole-archive" $(MAKE) -C src nofirmware
 
 override_dh_auto_install:
 	set -e; d=debian/osmocom-bb-host; install -d $$d/usr/bin $$d/usr/share/osmocom-bb $$d/usr/share/doc/osmocom-bb-host; \
