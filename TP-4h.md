@@ -392,6 +392,8 @@ Pour arrêter : `sudo osmo-all stop`.
 Chaque réponse est une valeur lue sur **votre** banc : un VTY, `osmo-msc.log`, Wireshark (GSMTAP, UDP 4729) ou une capture Abis (`sudo tcpdump -i lo -w abis.pcap 'tcp port 3002 or tcp port 3003'`).
 Indiquez pour chaque valeur **où** vous l'avez lue. Une valeur sans sa source ne compte pas.
 
+**Format de rendu.** Remplissez la fiche vierge [fiche.txt](https://c54x.org/tp/fiche.txt) : une ligne par valeur, `clé = valeur ; source`. Par exemple `R1.ci_hex = 0x1234 ; show cell 1` (valeur inventée). Les messages s'écrivent en majuscules, les listes séparées par des virgules ; pour R11, le sens se note par `>` (MS→réseau, après le nom) ou `<` (réseau→MS, avant le nom).
+
 ### 8.1 La cellule
 
 - **R1.** Le CGI complet affiché par `show ms` (MCC-MNC-LAC-CI). Donnez le Cell ID en hexadécimal **et** en décimal.
@@ -430,7 +432,8 @@ Indiquez pour chaque valeur **où** vous l'avez lue. Une valeur sans sa source n
 - **R14.** Avec `authentication required` et le Ki faux : relevez le RAND de l'Authentication Request.
   Le téléphone envoie-t-il une Authentication Response ? Combien de secondes séparent l'Authentication Request du Location Updating Reject ?
   Quel octet de cause porte le Reject (en hexadécimal) ?
-- **R15.** Refaites R14 avec le **bon** Ki. Le résultat change-t-il ? Que pouvez-vous en déduire sur la SIM de test d'OsmocomBB, ou sur la voie montante du banc ?
+  Calculez le SRES que le HLR attendait pour ce RAND, avec COMP128v1 et le Ki faux (`osmo-auc-gen -2 -a comp128v1 -k <Ki> -r <RAND>`, paquet `libosmocore-utils`).
+- **R15.** Refaites R14 avec le **bon** Ki : relevez le nouveau RAND, calculez le SRES attendu avec le Ki du plan (`…dd0201`). Le résultat change-t-il ? Que pouvez-vous en déduire sur la SIM de test d'OsmocomBB, ou sur la voie montante du banc ?
 
 ---
 
