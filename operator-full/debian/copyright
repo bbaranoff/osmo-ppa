@@ -1,8 +1,0 @@
-Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: osmo-operator-full
-
-Files: *
-Copyright: 2026 bbaranoff
-License: GPL-3+
- Metapackage and its command. On Debian systems the GNU GPL version 3 is in
- /usr/share/common-licenses/GPL-3.
