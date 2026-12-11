@@ -38,6 +38,9 @@ On finit par passer un appel, échanger des SMS, regarder l'air comme avec une r
 | 3:00 | 5. L'air : gr-gsm, Wireshark, osmo-gtk | 35 min |
 | 3:35 | 6. Casser l'authentification | 15 min |
 | 3:50 | 7. Tout en une commande, et bilan | 10 min |
+| fin | 8. La fiche de relevés, puis le dernier flag | à rendre |
+
+La partie 8 est une **fiche de relevés**. Remplissez-la au fil des parties 2 à 6, en notant les valeurs que **votre** banc affiche, et rendez-la à la fin. Ses réponses ne se trouvent dans aucune documentation : elles se lisent sur le banc.
 
 Dans ce texte, `$` désigne une commande à taper dans le shell et `>` une commande à taper dans un VTY Osmocom (ouvert avec telnet).
 
@@ -321,11 +324,31 @@ $ telnet 127.0.0.1 4258
 > subscriber imsi 001010001000002 update aud2g comp128v1 ki 00000000000000000000000000000000
 ```
 
-Ensuite, redémarrez le `mobile` du téléphone 2 (terminal F : Ctrl-C, puis la même commande).
+Ensuite, redémarrez le mobile du téléphone 2 **sans** le reprovisionner. Dans le terminal F : Ctrl-C, puis :
+
+```
+$ sudo interface instance 2 mobile -c /tmp/interface/mobile_instance2.cfg
+```
+
+Attention : `interface instance 2 mobile` sans argument remet le bon Ki dans le HLR avant de démarrer.
 
 > **Question 11.** Que montre `show ms` sur le VTY 4347 ? Qu'indique `osmo-msc.log` ?
-> Expliquez avec les mots RAND, SRES et Kc pourquoi le réseau refuse le téléphone,
-> alors que l'IMSI est connu.
+> Le réseau accepte-t-il le téléphone ? Expliquez ce que vous observez avec les mots RAND, SRES et Kc.
+> Cherchez la réponse dans `/etc/osmocom/osmo-msc.cfg`.
+
+Pour exiger l'authentification le temps d'un essai, sans toucher au fichier, passez par le VTY du MSC.
+Relancez ensuite le mobile du téléphone 2 de la même façon, puis observez :
+
+```
+$ telnet 127.0.0.1 4254
+> enable
+> configure terminal
+> network
+> authentication required
+> end
+```
+
+Remettez ensuite `authentication optional` de la même façon.
 
 Remettez la bonne clé :
 
@@ -362,6 +385,61 @@ Pour arrêter : `sudo osmo-all stop`.
 
 ---
 
+## 8. La fiche de relevés
+
+Chaque réponse est une valeur lue sur **votre** banc : un VTY, `osmo-msc.log`, Wireshark (GSMTAP, UDP 4729) ou une capture Abis (`sudo tcpdump -i lo -w abis.pcap 'tcp port 3002 or tcp port 3003'`).
+Indiquez pour chaque valeur **où** vous l'avez lue. Une valeur sans sa source ne compte pas.
+
+### 8.1 La cellule
+
+- **R1.** Le CGI complet affiché par `show ms` (MCC-MNC-LAC-CI). Donnez le Cell ID en hexadécimal **et** en décimal.
+- **R2.** Le `rx-lev`, le `min-db` et le `max-pwr` affichés par `show cell 1`.
+- **R3.** Dans le SI3 diffusé sur le BCCH, relevez T3212, BS_PA_MFRMS, CCCH_CONF et RXLEV_ACCESS_MIN.
+  Combien de minutes vaut T3212 ? Quel `min-db` correspond à RXLEV_ACCESS_MIN ? Comparez avec R2.
+
+### 8.2 L'accès et le canal dédié
+
+- **R4.** Dans l'Immediate Assignment qui suit le premier RACH, relevez : le type de canal, le slot de temps (TN), le sous-canal, la TSC, l'ARFCN et le Timing Advance.
+  Le SI3 annonce-t-il un SDCCH combiné sur le TS0 ? Sur quel slot le réseau a-t-il pourtant placé le SDCCH ?
+- **R5.** Relevez la valeur RA (en hexadécimal) du RACH de chacune de ces procédures : la mise à jour de localisation, l'appel vers le 600, l'envoi du SMS, la réponse au paging.
+  Pour chacune, donnez les 3 ou 4 premiers bits et la cause d'établissement qu'ils codent.
+
+### 8.3 L'inscription
+
+- **R6.** Quel LAI porte la toute première Location Updating Request du téléphone 1 ? Pourquoi cette valeur ?
+- **R7.** Quels messages le réseau envoie-t-il entre la Location Updating Request et la Location Updating Accept, dans votre configuration d'origine ?
+  Y a-t-il une Authentication Request ? Un Cipher Mode Command ? Citez les deux lignes de `osmo-msc.cfg` qui l'expliquent.
+- **R8.** Relevez l'IMEISV envoyé par le téléphone 1, puis par le téléphone 2. Qu'en concluez-vous ?
+  Quelle conséquence pour un réseau qui filtre les terminaux par IMEI ?
+- **R9.** Le TMSI attribué au téléphone 1 : relevez-le dans la Location Updating Accept, puis dans `show subscriber 1`.
+  Combien de temps s'écoule entre le RACH et la Location Updating Accept ?
+
+### 8.4 L'appel et le SMS
+
+- **R10.** Sur quel canal (type et slot) passe le SETUP de l'appel vers le 600 ? Sur quel slot est le TCH/F après l'Assignment Command ?
+- **R11.** Écrivez la suite des messages CC de l'appel, dans l'ordre et avec leur sens (MS→réseau ou réseau→MS).
+  Quel message d'un appel « de manuel » manque ? Pourquoi, avec le 600 ?
+- **R12.** Pour le SMS : quelle valeur de « CM service type » porte la CM Service Request ? Sur quel SAPI passent les CP-DATA ?
+  Quelle identité le téléphone 2 met-il dans sa Paging Response ? Est-ce la même que dans R9 pour le téléphone 2 ?
+
+### 8.5 Le Ki faux
+
+- **R13.** Avec la configuration d'origine et le Ki faux (partie 6) : le téléphone 2 obtient-il un nouveau TMSI ? Lequel ?
+- **R14.** Avec `authentication required` et le Ki faux : relevez le RAND de l'Authentication Request.
+  Le téléphone envoie-t-il une Authentication Response ? Combien de secondes séparent l'Authentication Request du Location Updating Reject ?
+  Quel octet de cause porte le Reject (en hexadécimal) ?
+- **R15.** Refaites R14 avec le **bon** Ki. Le résultat change-t-il ? Que pouvez-vous en déduire sur la SIM de test d'OsmocomBB, ou sur la voie montante du banc ?
+
+---
+
+## 9. Le dernier flag
+
+Les solutions sont derrière un mot de passe, ici : **https://c54x.org/resultats/**
+
+Pour les ouvrir, il faut soit trouver le mot de passe, soit trouver un autre chemin jusqu'au fichier des solutions. Les deux sont possibles.
+
+---
+
 ## Annexe A : où regarder quand ça ne marche pas
 
 | Symptôme | Où regarder |
@@ -370,7 +448,7 @@ Pour arrêter : `sudo osmo-all stop`.
 | `qosmocon` dit que le firmware est absent | `sudo qosmocon --dl-l1-web` |
 | la BTS attend | l'interface ne tourne pas : `sudo interface`, puis `interface status` |
 | le téléphone reste en recherche de réseau | `/tmp/interface/pont.log`, puis `sudo osmocom status` |
-| « Network forbidden » ou refus d'authentification | le Ki du HLR n'est pas celui de la SIM (partie 6) |
+| « Network forbidden » ou refus d'authentification | l'authentification est exigée et le Ki du HLR n'est pas celui de la SIM (partie 6) |
 | l'appel vers le 600 échoue | `sudo pbx status` ; pbx doit être lancé **après** osmocom |
 | journaux du réseau | `/var/log/osmocom/osmo-{bsc,msc,hlr}.log` |
 | journaux d'osmo-all | `/tmp/osmo-all/*.log`, `sudo osmo-all attach` |
