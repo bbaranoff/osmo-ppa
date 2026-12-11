@@ -1,0 +1,113 @@
+GSM bench without RF, for Ubuntu 24.04 (noble).
+
+It runs three things on one computer, with no radio hardware:
+  - a full Osmocom GSM network;
+  - a simulated air interface;
+  - an emulated Calypso phone. Its TI C54x DSP is emulated, its ARM runs in QEMU, and it runs the
+    real OsmocomBB layer 1.
+
+
+INSTALL
+
+  sudo apt install -y curl
+  sudo add-apt-repository -y ppa:pl4ystore/ppa
+  sudo apt update && sudo apt install -y osmo-banc-repo
+  sudo apt update && sudo apt install -y operator-dsp
+  sudo dspcon --dl-rom-web
+  sudo qosmocon --dl-l1-web
+
+The order matters:
+
+1. osmo-banc-repo comes first, then apt update. It adds Osmocom's own apt repository
+   (osmocom:/latest, xUbuntu_24.04), which provides the network services. Without it, apt installs
+   Ubuntu's older Osmocom packages, and the bench does not run on those.
+2. Then install the package you need (see WHICH PACKAGE below). operator-dsp is enough for the
+   bench.
+3. Last, fetch the two files that no package can ship. Run each command once; stop it with Ctrl-C
+   if it keeps running.
+   - dspcon --dl-rom-web: the TI DSP mask ROM.
+   - qosmocon --dl-l1-web: the layer 1 firmware, from https://github.com/bbaranoff/firmware.
+
+
+WHICH PACKAGE
+
+  operator-dsp     The bench, nothing more. It installs:
+                     - the bench packages;
+                     - osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc and osmo-bts-trx;
+                     - osmo-sip-connector and asterisk.
+                   No GNU Radio, no GPRS.
+  operator-grgsm   The bench without the emulated DSP, with gr-gsm instead: gr-gsm, grgsm-exe,
+                   GNU Radio and gr-osmosdr.
+  operator-full    operator-dsp and operator-grgsm together.
+  operator-ppa     Every package of this PPA: operator-full, osmo-gtk, operator-tools and all the
+                   osmo-banc-* modules.
+
+  osmo-dsp, osmo-all    Earlier metapackages. They only recommend the Osmocom core services. They
+                        ship the osmo-all command; osmo-all also pulls in GNU Radio and gr-gsm.
+  osmo-operator-full    Transitional package; it now installs operator-dsp.
+
+
+RUN
+
+Start everything in one tmux session:
+
+  sudo osmo-all [pbx] [ccch_scan] [grgsm] [--rom-ti | --rom-free | --no-rom] [tmux]
+  sudo osmo-all stop
+
+Or run one command per terminal, in this order:
+
+  sudo interface stop && sudo osmocom stop && sudo pbx stop
+  sudo interface && sudo osmocom && sudo pbx && sudo dspcon
+  sudo qosmocon
+  sudo mobile -c /root/.osmocom/bb/mobile.cfg
+
+Check that the phone is on the network and call the echo test:
+
+  telnet 127.0.0.1 4247
+  enable
+  show ms        (the service must be "normal")
+  call 1 600     (echo test; needs pbx)
+
+You can also capture and decode the simulated air with gr-gsm. This needs operator-grgsm,
+operator-full or osmo-all:
+
+  grgsm capture -T 5 air.cfile
+  grgsm decode air.cfile
+
+GUI: osmo-gtk. It shows the air (constellation, I/Q, TDMA), the network and the phone, and it
+starts and stops the bench.
+
+
+WHAT IS IN THE PPA
+
+  osmo-banc-repo        Osmocom's apt repository and its signing key. Both are inside the package;
+                        nothing is downloaded at install.
+  osmo-banc-operator    The osmocom command: it starts the Osmocom network services. Their
+                        configurations are written to their places at install.
+  osmo-banc-interface   The interface command: the simulated air.
+                          - A bridge between osmo-bts-trx and the emulated DSP.
+                          - A per-timeslot burst multiplexer.
+                          - A radio that serves the same air as I/Q over rtl_tcp.
+  c54x-exe              The dspcon command: the Calypso DSP, a TI C54x emulator that runs the mask
+                        ROM. The ROM is not in the package: get it with dspcon --dl-rom-web.
+  qosmo                 The qosmocon command: the Calypso ARM in QEMU. It loads
+                        layer1.highram.bin the way osmocon does. The firmware is not in the
+                        package: get it with qosmocon --dl-l1-web.
+  osmocom-bb-host       mobile, ccch_scan and the other OsmocomBB layer 2/3 programs.
+  gr-gsm, grgsm-exe     The grgsm command: gr-gsm on the radio of the interface, as on real air
+                        (capture, decode, livemon).
+  osmo-banc-pbx         The pbx command: the Asterisk and osmo-sip-connector configuration.
+  osmo-gtk              The osmo-gtk window.
+  operator-tools        The bench tools, one package per tool (operator-tool-<name>).
+                        Pick them with: operator-full tools select.
+  operator-dsp, operator-grgsm, operator-full
+                        One command under three names. It installs the set from this PPA, from
+                        the git repositories or from the PPA's source packages, and reports what
+                        is installed (operator-full status).
+  osmo-banc-<module>    The 26 logical modules taken out of osmo-operator, among them 4g, gprs,
+                        sms, ss7, wan, wireguard, gapk, transceiver, scheduler, sim, ism and
+                        lora-link. Each one installs into /opt/GSM/<module>.
+                        Work in progress: the files are in place, but their scripts are not yet
+                        all adapted to run from the packages. The bench above does not need them.
+
+Sources and documentation: https://github.com/bbaranoff/osmo-ppa
