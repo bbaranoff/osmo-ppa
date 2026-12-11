@@ -1,6 +1,6 @@
 # TP : un réseau GSM complet sur un seul PC, sans radio (4 h)
 
-*English version: [https://c54x.org/tp/en/](https://c54x.org/tp/en/)*
+*[English version](https://c54x.org/tp/en/)*
 
 Ce TP utilise les paquets du PPA `ppa:pl4ystore/ppa`. Sur un seul ordinateur, on monte :
 

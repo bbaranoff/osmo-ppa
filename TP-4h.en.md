@@ -1,6 +1,6 @@
 # Lab: a complete GSM network on one PC, with no radio (4 h)
 
-*Version française : [https://c54x.org/tp/](https://c54x.org/tp/)*
+*[Version française](https://c54x.org/tp/)*
 
 This lab uses the packages of the PPA `ppa:pl4ystore/ppa`. On a single computer, you build:
 
