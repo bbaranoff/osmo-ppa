@@ -118,7 +118,10 @@ for r in $REPOS; do
     d="$WORK/$r/$pkg-$ver"
     mkdir -p "$d"
     tar -C "$src" --exclude=./.git --exclude=./dist -cf - . | tar -C "$d" -xf -
-    sujet="$r at $sha: $(git -C "$src" log -1 --format=%s | cut -c1-70)"
+    # 70 CHARACTERS, not bytes: GNU cut -c counts bytes and cut a « in half (2026-12-11:
+    # invalid UTF-8 in the .changes, dput refused it)
+    sujet="$(git -C "$src" log -1 --format=%s | LC_ALL=C.UTF-8 python3 -I -c 'import sys; print(sys.stdin.read().strip()[:70])')"
+    sujet="$r at $sha: $sujet"
     fi
     cat > "$d/debian/changelog" <<EOF
 $pkg ($ver) $SERIES; urgency=medium
