@@ -1,4 +1,4 @@
-c54x_exe https://github.com/bbaranoff/c54x_exe 4bee001b942c9ca248025fdac59ad151fd3acd2f
+c54x_exe https://github.com/bbaranoff/c54x_exe b34f0b30ce8457e1b52c0329f3711e6f740a7f0f
 grgsm_exe https://github.com/bbaranoff/grgsm_exe b0716ac9603bc12c8dccbf4fc5863cc0de4d1d66
-qosmo https://github.com/bbaranoff/qosmo 5b7e0a2b25ba90c3121cb1a9113cbb9e13d33775
+qosmo https://github.com/bbaranoff/qosmo 4c7cbed470d37268ed16d11868567cb533459f12
 libosmocore https://gitea.osmocom.org/osmocom/libosmocore 75669daf393b7210d5fd302be1aea6e869e0f825
