@@ -436,7 +436,7 @@ Indiquez pour chaque valeur **où** vous l'avez lue. Une valeur sans sa source n
 
 ## 9. Le dernier flag
 
-Les solutions sont derrière un mot de passe, ici : **https://c54x.org/resultats/**
+Les solutions sont derrière un mot de passe, ici : **https://c54x.org/resultats/flag.md**
 
 Pour les ouvrir, il faut soit trouver le mot de passe, soit trouver un autre chemin jusqu'au fichier des solutions. Les deux sont possibles.
 

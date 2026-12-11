@@ -436,7 +436,7 @@ For each value, say **where** you read it. A value without its source does not c
 
 ## 9. The last flag
 
-The solutions are behind a password, here: **https://c54x.org/resultats/**
+The solutions are behind a password, here: **https://c54x.org/resultats/flag.md**
 
 To open them, either find the password, or find another way to the solutions file. Both are possible.
 
