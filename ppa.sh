@@ -40,7 +40,7 @@ GSM="${GSM_ROOT:-/opt/GSM}"
 # gr-gsm (with its Python environment), sound (osmo-banc-sound: a live microphone, banc-son),
 # osmo-all (osmo-dsp, osmo-grgsm, osmo-all, the osmo-all command), demo (osmo-banc-demo: the demo command).
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
-# pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
+# addition, firmware keep their debian/ (--only takes them): not sent. [2026-12-12] pmos and calamares are sent (MODULES).
 # operator-full (operator-dsp, operator-grgsm, operator-full; the operator-full command): the metapackage of the migration of
 # osmo-operator to independent packages (github.com/bbaranoff/operator-full, MIGRATION.md).
 # [2026-12-09] smsc (gsup-smsc-proto: proto-smsc-daemon, the SMS PDU tools): what osmo-banc-sms starts; without it
