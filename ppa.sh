@@ -51,7 +51,7 @@ REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all d
 # [2026-12-07] the logical modules taken out of osmo-operator (one repository each, package osmo-banc-<module>,
 # installed into /opt/GSM/<module>): --modules takes them all, --only some. Not in REPOS: their scripts
 # still expect the osmo-operator tree (github.com/bbaranoff/operator-full, MIGRATION.md).
-MODULES="4g build capture ciphering desktop doc dongle fft fleet gapk gprs ism lora-link magnetite node ofono perf rescue scheduler security sim sms ss7 transceiver wan wireguard"
+MODULES="4g build calamares capture ciphering desktop doc dongle fft fleet gapk gprs ism lora-link magnetite node ofono perf pmos rescue scheduler security sim sms ss7 transceiver wan wireguard"
 OUT="$HERE/ppa"; KEY=""; PPA=""; ONLY=""; SERIES=noble; REV=1; CLONE=0; OWNER=bbaranoff; BINARY=0; SUFFIX=""; FETCH=0
 while [ $# -gt 0 ]; do
     case "$1" in
