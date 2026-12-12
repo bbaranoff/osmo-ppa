@@ -40,12 +40,14 @@ GSM="${GSM_ROOT:-/opt/GSM}"
 # gr-gsm (with its Python environment), sound (osmo-banc-sound: a live microphone, banc-son),
 # osmo-all (osmo-dsp, osmo-grgsm, osmo-all, the osmo-all command), demo (osmo-banc-demo: the demo command).
 # Versions carry the commit date AND time (git202612061412.<sha>): two commits of one day stay ordered.
-# osmo-gtk, pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
+# pmos, calamares, addition, firmware keep their debian/ (--only takes them): not sent.
 # operator-full (operator-dsp, operator-grgsm, operator-full; the operator-full command): the metapackage of the migration of
 # osmo-operator to independent packages (github.com/bbaranoff/operator-full, MIGRATION.md).
 # [2026-12-09] smsc (gsup-smsc-proto: proto-smsc-daemon, the SMS PDU tools): what osmo-banc-sms starts; without it
 # the HLR has no route for the SMSC and every SMS of a mobile is rejected.
-REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all demo operator-full operator-tools"
+# [2026-12-12] osmo-gtk (the window; its tools: operator-tools), operator-iso, operator-arm, operator-docker (the images: they call
+# operator-full iso / arm / docker), each its own repository with its debian/.
+REPOS="operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all demo operator-full operator-tools osmo-gtk operator-iso operator-arm operator-docker"
 # [2026-12-07] the logical modules taken out of osmo-operator (one repository each, package osmo-banc-<module>,
 # installed into /opt/GSM/<module>): --modules takes them all, --only some. Not in REPOS: their scripts
 # still expect the osmo-operator tree (github.com/bbaranoff/operator-full, MIGRATION.md).
