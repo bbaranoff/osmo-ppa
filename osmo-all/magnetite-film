@@ -1,0 +1,188 @@
+#!/bin/bash
+# magnetite-film : le téléphone Magnetite (instance 2), le journal d'osmo-msc et celui de QEMU dans UNE
+#   fenêtre (magnetite-film-gtk), filmée, avec des sous-titres (bandeau dans l'image ; FILM_SRT=1
+#   laisse aussi un fichier .srt à côté du film).
+#   magnetite-film [-b] [-a] [-o FICHIER.mp4] [-i INSTANCE]
+#     -b   relance le banc d'abord (osmo-all stop ; osmo-all pbx magnetite) : on voit le démarrage
+#     -a   joue magnetite-demo tout seul (redémarrage du téléphone, appel au 600, SMS lu) ;
+#          sans -a, les touches sont à toi
+#     -o   fichier de sortie (défaut ~/Vidéos/magnetite-AAAAMMJJ-HHMMSS.mp4)
+#   Le son de l'appel est pris sur le moniteur de la sortie audio (jamais le USB PnP) ;
+#   FILM_SON=<source PulseAudio> en choisit une autre, FILM_SON=non filme sans le son.
+#   L'attente avant que QEMU démarre (lancement du banc, redémarrage du téléphone) est accélérée dans
+#   le film fini, jusqu'à la première ligne du journal de QEMU ; le boot du téléphone est à vitesse
+#   réelle. FILM_ACCEL=8 par défaut, FILM_ACCEL=1 n'accélère rien.
+#   Arrêt : Entrée dans ce terminal (ou la fin de magnetite-demo avec -a).
+set -u
+INST=2 BANC=0 AUTO=0 OUT=
+while getopts bao:i:h o; do case $o in
+    b) BANC=1 ;; a) AUTO=1 ;; o) OUT=$OPTARG ;; i) INST=$OPTARG ;;
+    *) sed -n 2,15p "$0"; exit 0 ;; esac; done
+command -v xdotool >/dev/null && command -v xwininfo >/dev/null || { echo "magnetite-film : il faut xdotool et xwininfo (apt install xdotool x11-utils)" >&2; exit 1; }
+[ -n "${DISPLAY:-}" ] || { echo "magnetite-film : pas de DISPLAY (lance-le depuis un terminal du bureau)" >&2; exit 1; }
+MOI=${SUDO_USER:-$(id -un)}; DOM=$(getent passwd "$MOI" | cut -d: -f6)
+[ -n "$OUT" ] || { mkdir -p "$DOM/Vidéos"; OUT="$DOM/Vidéos/magnetite-$(date +%Y%m%d-%H%M%S).mp4"; }
+GTK=${OSMO_C123_GTK:-$(command -v osmo-c123-gtk.py || echo "$DOM/osmo-gtk/tools/osmo-c123-gtk.py")}
+X0=${FILM_X:-0} Y0=${FILM_Y:-40} L=1280 H=720        # the filmed rectangle on the screen
+TMP=$(mktemp -d); PIDS=
+fin() { [ -n "${FF:-}" ] && kill -INT "$FF" 2>/dev/null && wait "$FF" 2>/dev/null; kill $PIDS 2>/dev/null; rm -rf "$TMP"; }
+trap fin EXIT
+
+[ "$BANC" = 1 ] && { echo "magnetite-film : arrêt du banc"; osmo-all stop >/dev/null 2>&1; sleep 2; }
+
+# --- the frame: ONE window, magnetite-film-gtk (the phone, the MSC log over the QEMU log, the
+# subtitle band). Its position is the one of its CONTENT: the window is moved, its real geometry
+# read back, and the move corrected by what the window manager added.
+# (xwininfo, not xdotool getwindowgeometry: the latter adds the frame's offset twice)
+geo() { X=0 Y=0 WIDTH=0 HEIGHT=0; eval "$(xwininfo -id "$1" 2>/dev/null | sed -n 's/^ *Absolute upper-left X: *\(-\{0,1\}[0-9]*\)$/X=\1/p; s/^ *Absolute upper-left Y: *\(-\{0,1\}[0-9]*\)$/Y=\1/p; s/^ *Width: *\([0-9]*\)$/WIDTH=\1/p; s/^ *Height: *\([0-9]*\)$/HEIGHT=\1/p')"; }
+fenetre() { local w= i; for i in $(seq 40); do w=$(xdotool search --onlyvisible --pid "$1" 2>/dev/null | tail -1); [ -n "$w" ] && break; sleep 0.3; done; echo "$w"; }
+stable() {      # stable FENETRE : its geometry once the window manager has finished with it
+    local a= b i; for i in $(seq 12); do sleep 0.25; geo "$1"; b="$X,$Y,$WIDTH,$HEIGHT"; [ "$b" = "$a" ] && return; a=$b; done
+}
+placer() {      # placer FENETRE X Y : the content's top-left corner at X,Y (as far as the WM allows)
+    xdotool windowmove "$1" "$2" "$3" 2>/dev/null; stable "$1"
+    if [ "$X" != "$2" ] || [ "$Y" != "$3" ]; then
+        local nx=$(($2 * 2 - X)) ny=$(($3 * 2 - Y))
+        xdotool windowmove "$1" $((nx > 0 ? nx : 0)) $((ny > 0 ? ny : 0)) 2>/dev/null; stable "$1"
+    fi
+}
+# THE SUBTITLES: one line appended to $ST = one sentence in the band at the bottom of the frame
+# (and in the .srt beside the film). With -a they are the steps of magnetite-demo; without, the
+# window reads them in the MSC log (registration, call, SMS).
+ST="$TMP/sous-titres.txt"; : > "$ST"; SRT="${OUT%.*}.srt"
+dire() { echo "magnetite-film : $*"; echo "$*" >> "$ST"; }
+# THE WAITS: lent_debut ... lent_fin bracket a stretch where nothing happens but waiting; it is
+# written (milliseconds of film) to $LENT and played FILM_ACCEL times faster in the finished film.
+ACC=${FILM_ACCEL:-8}; LENT="$TMP/lent.txt"; : > "$LENT"; TDEB=0 L0=
+lent_debut() { L0=$(( $(date +%s%3N) - TDEB )); }
+lent_fin() { [ -n "$L0" ] && echo "$L0 $(( $(date +%s%3N) - TDEB ))" >> "$LENT"; L0=; }
+vite() { [ "$ACC" -gt 1 ] 2>/dev/null && echo " (accéléré ×$ACC)"; }
+# A wait ends when QEMU starts talking: from the first line of its log on, the boot of the phone is
+# shown at its real speed. lent_jusqua_qemu opens the wait and closes it in the background, the
+# moment the log is written (2 minutes at most).
+QLOG=${FILM_QEMU_LOG:-/tmp/calypso/logs/qemu.log}
+lent_jusqua_qemu() {
+    local d=$(( $(date +%s%3N) - TDEB )) i; touch "$TMP/depart"
+    ( for i in $(seq 600); do [ -s "$QLOG" ] && [ "$QLOG" -nt "$TMP/depart" ] && break; sleep 0.2; done
+      echo "$d $(( $(date +%s%3N) - TDEB ))" >> "$LENT"
+      echo "QEMU démarre le firmware de TI : Magnetite cherche le réseau" >> "$ST" ) &
+}
+FILMGTK=${MAGNETITE_FILM_GTK:-$(command -v magnetite-film-gtk || echo "$(dirname "$(readlink -f "$0")")/magnetite-film-gtk")}
+AUTO_ST=(); [ "$AUTO" = 1 ] || AUTO_ST=(--auto)
+python3 "$FILMGTK" -i "$INST" --taille "${L}x$H" --position "$X0,$Y0" --gtk "$GTK" --sous-titres "$ST" --srt "$SRT" "${AUTO_ST[@]}" >/dev/null 2>&1 & FG=$!; PIDS="$PIDS $FG"
+W=$(fenetre $FG); [ -n "$W" ] || { echo "magnetite-film : pas de fenêtre ($FILMGTK)" >&2; exit 1; }
+placer "$W" "$X0" "$Y0"; X0=$X Y0=$Y                    # the film starts where the window really is
+xdotool windowraise "$W" 2>/dev/null
+sleep 1.5
+# the sound: what the call plays, i.e. the monitor of the output the bench's mobile plays on (the
+# desktop's PulseAudio; under sudo, the socket of the session's user). Never the USB PnP device:
+# the default output if it is not that one, else the first other one. FILM_SON=source | non.
+SON=() SRC=${FILM_SON:-}
+if [ "$SRC" != non ]; then
+    if [ -z "${PULSE_SERVER:-}" ] && ! pactl info >/dev/null 2>&1; then
+        for s in /run/user/$(id -u "$MOI")/pulse/native /run/user/*/pulse/native; do
+            [ -S "$s" ] && PULSE_SERVER="unix:$s" pactl info >/dev/null 2>&1 && { export PULSE_SERVER="unix:$s"; break; }
+        done
+    fi
+    if [ -z "$SRC" ]; then
+        SRC=$(pactl get-default-sink 2>/dev/null)
+        case $SRC in ''|*PnP*) SRC=$(pactl list short sinks 2>/dev/null | awk '$2 !~ /PnP/ { print $2; exit }') ;; esac
+        SRC=${SRC:+$SRC.monitor}
+    fi
+    if [ -n "$SRC" ]; then SON=(-f pulse -thread_queue_size 1024 -i "$SRC" -c:a aac -b:a 128k -af aresample=async=1)
+    else echo "magnetite-film : pas de sortie PulseAudio trouvée : film sans le son (FILM_SON=source)" >&2; fi
+fi
+ffmpeg -loglevel error -y -f x11grab -thread_queue_size 1024 -framerate 15 -video_size ${L}x$H -i "$DISPLAY+$X0,$Y0" \
+       "${SON[@]}" -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p "$OUT" & FF=$!
+echo "magnetite-film : j'enregistre ${L}x$H en +$X0+$Y0 -> $OUT (son : ${SRC:-aucun})"
+sleep 0.5; echo "@debut" >> "$ST"; TDEB=$(date +%s%3N)    # the .srt and the waits count from here
+
+if [ "$BANC" = 1 ]; then
+    T0=$(date +%T)
+    dire "Le banc démarre : réseau GSM, téléphone osmocom et Magnetite (firmware de TI)$(vite)"
+    lent_jusqua_qemu
+    DISPLAY= osmo-all pbx magnetite 2>&1 | tail -1
+    for i in $(seq 80); do journalctl -u osmo-msc --since "$T0" --no-pager | grep -q 'VLR: update for IMSI=00101000100000[2]' && break; sleep 3; done
+    dire "Magnetite est inscrit au réseau 00101"
+    sleep 15
+fi
+if [ "$AUTO" = 1 ]; then
+    # each step magnetite-demo announces is a subtitle
+    { if [ "$BANC" = 1 ]; then magnetite-demo -B -i "$INST"; else magnetite-demo -i "$INST"; fi; } 2>&1 |
+        while IFS= read -r l; do
+            echo "$l"; t=${l#magnetite-demo : }
+            case $l in      # the phone's restart is a wait too, until its QEMU talks
+                *redémarre*) lent_jusqua_qemu; t="$t$(vite)" ;;
+            esac
+            echo "${t^}" >> "$ST"
+        done
+    sleep 8
+else
+    echo "magnetite-film : à toi (clique les touches du téléphone ; autre terminal : magnetite-demo). Entrée pour arrêter."
+    read -r _
+fi
+sleep 0.3; LENTS=$(cat "$LENT" 2>/dev/null)
+fin; trap - EXIT
+# the waits played faster: the film cut at their bounds, each wait's pictures and sound sped up,
+# and the times of the .srt moved the same way
+if [ -n "$LENTS" ] && [ "$ACC" -gt 1 ] 2>/dev/null; then
+    echo "magnetite-film : j'accélère les attentes (×$ACC)"
+    LENTS="$LENTS" python3 - "$OUT" "$SRT" "$ACC" "${OUT%.*}.vite.mp4" <<'PY' && mv "${OUT%.*}.vite.mp4" "$OUT" || { rm -f "${OUT%.*}.vite.mp4"; echo "magnetite-film : accélération ratée, le film reste à vitesse réelle" >&2; }
+import os, re, subprocess, sys
+film, srt, k, sortie = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+duree = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", film]))
+son = bool(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", film]).strip())
+lents = []
+for l in os.environ["LENTS"].splitlines():
+    a, b = (int(x) / 1000 for x in l.split())
+    a, b = max(a, 0.0), min(b, duree)
+    if b - a >= 3: lents.append((a, b))
+if not lents: sys.exit(1)
+morceaux, t = [], 0.0                       # (start, end, speed), the whole film
+for a, b in sorted(lents):
+    if a > t + 0.05: morceaux.append((t, a, 1))
+    morceaux.append((max(a, t), b, k)); t = b
+if duree > t + 0.05: morceaux.append((t, duree, 1))
+tempo = []                                  # the sound's speed, by steps of 2 at most
+r = float(k)
+while r > 2: tempo.append("atempo=2.0"); r /= 2
+tempo.append("atempo=%.4f" % r)
+f = []
+for i, (a, b, v) in enumerate(morceaux):
+    f.append("[0:v]trim=%.3f:%.3f,setpts=(PTS-STARTPTS)/%d,fps=15[v%d]" % (a, b, v, i))
+    if son: f.append("[0:a]atrim=%.3f:%.3f,asetpts=PTS-STARTPTS%s[a%d]" % (a, b, "," + ",".join(tempo) if v > 1 else "", i))
+n = len(morceaux)
+f.append("".join("[v%d]%s" % (i, "[a%d]" % i if son else "") for i in range(n)) + "concat=n=%d:v=1:a=%d[v]%s" % (n, son, "[a]" if son else ""))
+cmd = ["ffmpeg", "-loglevel", "error", "-y", "-i", film, "-filter_complex", ";".join(f), "-map", "[v]"]
+if son: cmd += ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
+cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", sortie]
+subprocess.check_call(cmd)
+def nouveau(x):                             # a time of the real film -> its time in the fast one
+    y = 0.0
+    for a, b, v in morceaux:
+        if x <= a: break
+        y += (min(x, b) - a) / v
+    return y
+def lire(h): hh, mm, ss = h.replace(",", ".").split(":"); return int(hh) * 3600 + int(mm) * 60 + float(ss)
+def ecrire(x): return "%02d:%02d:%06.3f" % (x // 3600, x % 3600 // 60, x % 60)
+try: blocs = [b for b in re.split(r"\n\s*\n", open(srt, encoding="utf-8").read().strip()) if "-->" in b]
+except OSError: blocs = []
+st = []
+for b in blocs:
+    lignes = b.splitlines(); i = next(j for j, l in enumerate(lignes) if "-->" in l)
+    d, e = (nouveau(lire(x.strip())) for x in lignes[i].split("-->"))
+    st.append([d, e, "\n".join(lignes[i + 1:])])
+for i, x in enumerate(st):                  # readable: 2 s at least, but never over the next one
+    x[1] = max(x[1], x[0] + 2.0)
+    if i + 1 < len(st): x[1] = min(x[1], max(st[i + 1][0], x[0] + 0.3))
+if st:
+    with open(srt, "w", encoding="utf-8") as o:
+        for i, (d, e, texte) in enumerate(st, 1):
+            o.write("%d\n%s --> %s\n%s\n\n" % (i, ecrire(d).replace(".", ","), ecrire(e).replace(".", ","), texte))
+PY
+fi
+# the subtitles are in the picture (the band): no track in the film and no .srt left beside it, a
+# player would show them a second time over the band. FILM_SRT=1 keeps the .srt.
+[ "${FILM_SRT:-0}" = 1 ] || rm -f "$SRT"
+[ -n "${SUDO_USER:-}" ] && chown "$SUDO_USER": "$OUT" "$SRT" 2>/dev/null
+echo "magnetite-film : $OUT ($(du -h "$OUT" | cut -f1))"

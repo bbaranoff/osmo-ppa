@@ -1,0 +1,428 @@
+#!/usr/bin/python3
+"""magnetite-film-gtk - the frame magnetite-film records, as ONE window (1280x720 by default):
+
+    +-----------+--------------------------------------+
+    |           |  osmo-msc : its live log (VTY 4254)  |
+    |  the      |  SETUP, CONNECT, the SMS...          |
+    |  phone    +--------------------------------------+
+    |  (C139)   |  QEMU : the log of the instance      |
+    |           |  (SIM, TPU, keypad, sleep...)        |
+    +-----------+--------------------------------------+
+
+The phone is osmo-c123-gtk.py --plug, embedded: its live screen, its keys under the mouse.
+The two logs follow the bench when it restarts (the MSC is reconnected, the QEMU of the instance is
+found again by its key socket).
+
+A band at the bottom carries the SUBTITLES: what is happening, one sentence at a time. They come
+from a file another program appends to (--sous-titres FILE: one line = one subtitle; the line
+"@debut" is the instant the recording starts) and, with --auto, from the events of the MSC log
+(registration, call, SMS). --srt FILE also writes them as a SubRip file, timed from "@debut".
+
+    magnetite-film-gtk [-i INSTANCE] [--taille LxH] [--position X,Y] [--gtk osmo-c123-gtk.py]
+                       [--sous-titres FILE] [--auto] [--srt FILE.srt]
+"""
+import argparse
+import glob
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gtk, Gdk, GLib, Pango  # noqa: E402
+
+FOND, PANNEAU, TRAIT = "#0d1117", "#161b22", "#30363d"
+ENCRE, DOUX = "#d8dee9", "#7d8590"
+VERT, ROUGE, JAUNE, BLEU, VIOLET = "#3fb950", "#f85149", "#d29922", "#58a6ff", "#bc8cff"
+LIGNES_MAX = 1500
+
+CSS = """
+window, .cadre { background-color: %(FOND)s; }
+.panneau { background-color: %(PANNEAU)s; border: 1px solid %(TRAIT)s; border-radius: 8px; }
+.entete { padding: 5px 10px; border-bottom: 1px solid %(TRAIT)s; }
+.entete label { color: %(ENCRE)s; font-weight: bold; font-size: 10.5pt; }
+.entete .sous { color: %(DOUX)s; font-weight: normal; font-size: 9pt; }
+.pied { color: %(DOUX)s; font-size: 9pt; padding: 0 4px; }
+textview, textview text { background-color: %(PANNEAU)s; color: %(ENCRE)s; font-family: "DejaVu Sans Mono"; font-size: 9.5pt; }
+scrolledwindow { border-radius: 0 0 8px 8px; }
+scrollbar { opacity: 0; }
+.soustitre { background-color: #000000; border-radius: 8px; padding: 7px 18px; }
+.soustitre label { color: #ffffff; font-size: 15pt; font-weight: bold; }
+""" % globals()
+
+ANSI = re.compile(rb"\x1b\[[0-9;]*[A-Za-z]")
+IAC = re.compile(rb"\xff[\xfb-\xfe].")
+
+# what a line is painted with: the first rule that matches
+REGLES_MSC = [
+    (re.compile(r"ERROR|FATAL|[Rr]eject|fail|Failed|timeout", re.I), "rouge"),
+    (re.compile(r"CC_(SETUP|CALL_PROC|ALERT|CONNECT)|SETUP|CONNECT|ALERTING|call.*(start|establish)", re.I), "vert"),
+    (re.compile(r"DISCONNECT|RELEASE|REL_COMPL|[Cc]lear|hangup", re.I), "jaune"),
+    (re.compile(r"SMS|RP-DATA|RP-ACK|CP-DATA|CP-ACK", re.I), "violet"),
+    (re.compile(r"LU |Location Updat|attach|VLR|IMSI|TMSI|auth", re.I), "bleu"),
+]
+REGLES_QEMU = [
+    (re.compile(r"error|erreur|abort|unknown|refus|deraille", re.I), "rouge"),
+    (re.compile(r"^\[armio\]|key|touche", re.I), "vert"),
+    (re.compile(r"^\[clkm\]|^\[trx\]|^\[tpu\]|IMM ASS", re.I), "bleu"),
+    (re.compile(r"^\[sim\]"), "doux"),
+    (re.compile(r"^\[c139lcd\]|^\[uwire\]|^\[st7558\]"), "violet"),
+]
+BRUIT_MSC = re.compile(r"^% |OsmoMSC|ss7_|xua_|RT loo|DAUD|^.?$|Welcome|Copyright|License|free software|WARRANTY|"
+                       r"Contributions|Harald|Holger|Zecke|Dieter|Based on|OsmoNITB")
+BRUIT_QEMU = re.compile(r"^\[sim\] (DTX|CONF1) ")          # one line per byte of every APDU
+
+
+# --auto: the sentence shown when the MSC log says so (first match; the same one is not repeated)
+AUTO = [
+    (re.compile(r"Location Updating Accept|LU.*(accept|success|done)|VLR: update for IMSI", re.I), "Le téléphone s'inscrit au réseau"),
+    (re.compile(r"\bSETUP to (\S+)"), "Appel vers le \\1"),
+    (re.compile(r"Assignment Complete"), "Le réseau attribue le canal de parole"),
+    (re.compile(r"\bALERT", re.I), "Ça sonne"),
+    (re.compile(r"\bCONNECT\b(?! ACK)"), "Appel établi"),
+    (re.compile(r"DISCONNECT|REL(EASE)?[_ ]COMPL"), "Fin de l'appel"),
+    (re.compile(r"MNSMS-EST-IND|RP-DATA"), "Un SMS passe par le réseau"),
+]
+DUREE_MAX = 7.0       # seconds a subtitle stays without a successor
+
+
+class SousTitres(Gtk.Box):
+    """The band at the bottom, and the .srt written beside the film."""
+
+    def __init__(self, srt):
+        super().__init__()
+        self.set_halign(Gtk.Align.CENTER)
+        self.cadre = Gtk.Box()
+        self.cadre.get_style_context().add_class("soustitre")
+        self.texte = Gtk.Label()
+        self.texte.set_ellipsize(Pango.EllipsizeMode.END)
+        self.cadre.add(self.texte)
+        self.pack_start(self.cadre, False, False, 0)
+        self.srt = srt
+        self.t0 = None            # monotonic instant of "@debut"
+        self.items = []           # [(t, text)]
+        self.dernier = None
+        self.efface = 0
+
+    def debut(self):
+        self.t0 = time.monotonic()
+        if self.dernier:          # the sentence on screen when the recording starts is its first subtitle
+            self.items = [(self.t0, self.dernier)]
+        self._ecrire()
+
+    def dire(self, texte):
+        texte = texte.strip()
+        if not texte or texte == self.dernier:
+            return False
+        self.dernier = texte
+        self.texte.set_text(texte)
+        self.cadre.set_opacity(1)
+        if self.efface:
+            GLib.source_remove(self.efface)
+        self.efface = GLib.timeout_add(int(DUREE_MAX * 1000), self._effacer)
+        if self.t0 is not None:
+            self.items.append((time.monotonic(), texte))
+            self._ecrire()
+        return False
+
+    def _effacer(self):
+        self.efface = 0
+        self.cadre.set_opacity(0)
+        self.dernier = None
+        return False
+
+    def _ecrire(self):
+        if not self.srt:
+            return
+        def hms(t):
+            t = max(0.0, t)
+            return "%02d:%02d:%02d,%03d" % (t // 3600, t % 3600 // 60, t % 60, int(t * 1000) % 1000)
+        blocs = []
+        for k, (t, texte) in enumerate(self.items):
+            fin = min(t + DUREE_MAX, self.items[k + 1][0] if k + 1 < len(self.items) else t + DUREE_MAX)
+            blocs.append("%d\n%s --> %s\n%s\n" % (k + 1, hms(t - self.t0), hms(fin - self.t0), texte))
+        try:
+            with open(self.srt + ".tmp", "w") as f:
+                f.write("\n".join(blocs))
+            os.replace(self.srt + ".tmp", self.srt)
+        except OSError:
+            pass
+
+
+def suivre_fichier(st, chemin):
+    """One line appended to the file = one subtitle; "@debut" = the recording starts now."""
+    pos = 0
+    while True:
+        try:
+            with open(chemin, "r", errors="replace") as f:
+                f.seek(pos)
+                while True:
+                    l = f.readline()
+                    if not l or not l.endswith("\n"):
+                        break
+                    pos = f.tell()
+                    l = l.strip()
+                    if l == "@debut":
+                        GLib.idle_add(st.debut)
+                    elif l:
+                        GLib.idle_add(st.dire, l)
+        except OSError:
+            pass
+        time.sleep(0.1)
+
+
+class Journal(Gtk.Box):
+    """A panel: a header (dot, name, what it is), then the log, newest line at the bottom."""
+
+    def __init__(self, nom, sous, couleur, regles):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.get_style_context().add_class("panneau")
+        self.regles = regles
+        tete = Gtk.Box(spacing=8)
+        tete.get_style_context().add_class("entete")
+        self.point = Gtk.Label()
+        self.couleur = couleur
+        self.etat(False)
+        tete.pack_start(self.point, False, False, 0)
+        tete.pack_start(Gtk.Label(label=nom), False, False, 0)
+        self.sous = Gtk.Label(label=sous, xalign=0)
+        self.sous.get_style_context().add_class("sous")
+        self.sous.set_ellipsize(Pango.EllipsizeMode.END)
+        tete.pack_start(self.sous, True, True, 0)
+        self.pack_start(tete, False, False, 0)
+        self.vue = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.CHAR)
+        self.vue.set_left_margin(10)
+        self.vue.set_right_margin(8)
+        self.vue.set_top_margin(6)
+        self.vue.set_bottom_margin(6)
+        self.tampon = self.vue.get_buffer()
+        for nom_tag, c in (("rouge", ROUGE), ("vert", VERT), ("jaune", JAUNE), ("bleu", BLEU),
+                           ("violet", VIOLET), ("doux", DOUX)):
+            self.tampon.create_tag(nom_tag, foreground=c)
+        self.fin = self.tampon.create_mark("fin", self.tampon.get_end_iter(), False)
+        d = Gtk.ScrolledWindow()
+        d.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.EXTERNAL)
+        d.add(self.vue)
+        self.pack_start(d, True, True, 0)
+
+    def etat(self, vivant):
+        self.point.set_markup('<span foreground="%s">●</span>' % (self.couleur if vivant else TRAIT))
+
+    def sous_titre(self, texte):
+        self.sous.set_text(texte)
+
+    def ligne(self, texte):
+        tag = next((t for r, t in self.regles if r.search(texte)), None)
+        it = self.tampon.get_end_iter()
+        if self.tampon.get_char_count():
+            self.tampon.insert(it, "\n")
+        if tag:
+            self.tampon.insert_with_tags_by_name(it, texte, tag)
+        else:
+            self.tampon.insert(it, texte)
+        n = self.tampon.get_line_count()
+        if n > LIGNES_MAX:
+            self.tampon.delete(self.tampon.get_start_iter(), self.tampon.get_iter_at_line(n - LIGNES_MAX))
+        self.vue.scroll_mark_onscreen(self.fin)
+
+
+def suivre_msc(j, st=None):
+    """The MSC's own live log over its VTY (the journal only has the notices); reconnected for ever."""
+    cmd = ("enable\nlogging enable\nlogging filter all 1\nlogging print category 0\nlogging print file 0\n"
+           "logging timestamp 0\nlogging level cc info\nlogging level mm info\nlogging level lsms info\n"
+           "logging level msc info\n").encode()
+    while True:
+        try:
+            s = socket.create_connection(("127.0.0.1", 4254), timeout=2)
+        except OSError:
+            GLib.idle_add(j.etat, False)
+            time.sleep(0.5)
+            continue
+        s.settimeout(None)
+        GLib.idle_add(j.etat, True)
+        try:
+            time.sleep(0.5)
+            s.sendall(cmd)
+            reste = b""
+            while True:
+                d = s.recv(4096)
+                if not d:
+                    break
+                reste += d
+                *lignes, reste = reste.split(b"\n")
+                for brute in lignes:
+                    t = ANSI.sub(b"", IAC.sub(b"", brute)).decode("utf-8", "replace").strip("\r ")
+                    if BRUIT_MSC.search(t):
+                        continue
+                    t = re.sub(r"^[a-z0-9_]*\.c:[0-9]* ", "", t)
+                    t = re.sub(r":GERAN-A-[0-9]*:[A-Z_]* callref-0x[0-9a-f]* tid-[0-9]*", "", t)
+                    GLib.idle_add(j.ligne, t)
+                    if st:
+                        phrase = next((m.expand(p) for r, p in AUTO for m in [r.search(t)] if m), None)
+                        if phrase:
+                            GLib.idle_add(st.dire, phrase)
+        except OSError:
+            pass
+        finally:
+            s.close()
+        GLib.idle_add(j.etat, False)
+        GLib.idle_add(j.ligne, "— osmo-msc est parti, j'attends son retour —")
+        time.sleep(1)
+
+
+def qemu_de(instance):
+    """(pid, log) of the QEMU of the instance: the one whose key socket is calypso_keys<N>.sock
+    (instance 1: the one that has none); its log is what its stderr points at."""
+    cle = ("CALYPSO_KEYS_SOCK=/tmp/calypso_keys%d.sock" % instance).encode()
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            with open(d + "/cmdline", "rb") as f:
+                if b"qemu-system-arm" not in f.read().split(b"\0")[0]:
+                    continue
+            with open(d + "/environ", "rb") as f:
+                env = f.read().split(b"\0")
+            a_cle = any(e.startswith(b"CALYPSO_KEYS_SOCK=") for e in env)
+            if cle in env or (instance == 1 and not a_cle):
+                log = os.readlink(d + "/fd/2")
+                if os.path.isfile(log):
+                    return int(d[6:]), log
+        except OSError:
+            continue
+    return None, None
+
+
+def suivre_qemu(j, instance):
+    """tail -F of the log of the instance's QEMU, found again when the bench restarts."""
+    while True:
+        pid, log = qemu_de(instance)
+        if not pid:
+            GLib.idle_add(j.etat, False)
+            time.sleep(0.7)
+            continue
+        GLib.idle_add(j.etat, True)
+        GLib.idle_add(j.sous_titre, "instance %d · pid %d · %s" % (instance, pid, log))
+        try:
+            with open(log, "rb") as f:
+                f.seek(0, os.SEEK_END)
+                f.seek(max(0, f.tell() - 3000))
+                f.readline()
+                reste = b""
+                while True:
+                    d = f.read(65536)
+                    if d:
+                        reste += d
+                        *lignes, reste = reste.split(b"\n")
+                        for brute in lignes[-200:]:
+                            t = ANSI.sub(b"", brute).decode("utf-8", "replace").rstrip("\r")
+                            if t and not BRUIT_QEMU.search(t):
+                                GLib.idle_add(j.ligne, t)
+                        continue
+                    if not os.path.isdir("/proc/%d" % pid):
+                        break
+                    time.sleep(0.1)
+        except OSError:
+            pass
+        GLib.idle_add(j.etat, False)
+        GLib.idle_add(j.ligne, "— ce QEMU est parti, j'attends le suivant —")
+        time.sleep(0.7)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("-i", "--instance", type=int, default=2)
+    ap.add_argument("--taille", default="1280x720")
+    ap.add_argument("--position", default=None, metavar="X,Y")
+    ap.add_argument("--gtk", default=os.environ.get("OSMO_C123_GTK") or shutil.which("osmo-c123-gtk.py")
+                    or shutil.which("c123") or os.path.expanduser("~/osmo-gtk/tools/osmo-c123-gtk.py"))
+    ap.add_argument("--modele", default="c139")
+    ap.add_argument("--sous-titres", metavar="FICHIER", help="une ligne ajoutee = un sous-titre ; @debut = le film commence")
+    ap.add_argument("--auto", action="store_true", help="sous-titres tires du journal du MSC (inscription, appel, SMS)")
+    ap.add_argument("--srt", metavar="FICHIER.srt", help="ecrit aussi les sous-titres en SubRip")
+    a = ap.parse_args()
+    L, H = (int(x) for x in a.taille.lower().split("x"))
+
+    css = Gtk.CssProvider()
+    css.load_from_data(CSS.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+
+    f = Gtk.Window(title="magnetite-film")
+    f.set_decorated(False)                      # the film is the window, nothing around it
+    f.set_keep_above(True)                      # and nothing over it: what is filmed is a rectangle of the screen
+    f.set_default_size(L, H)
+    f.set_size_request(L, H)
+    f.set_resizable(False)
+    f.connect("destroy", Gtk.main_quit)
+
+    marge = 12
+    avec_st = bool(a.sous_titres or a.auto)
+    h_st = 52 if avec_st else 0
+    tout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    tout.get_style_context().add_class("cadre")
+    f.add(tout)
+    cadre = Gtk.Box(spacing=marge)
+    cadre.get_style_context().add_class("cadre")
+    cadre.set_border_width(marge)
+    tout.pack_start(cadre, True, True, 0)
+    st = SousTitres(a.srt) if avec_st else None
+    if st:
+        st.set_size_request(-1, h_st - marge)
+        st.set_margin_bottom(marge)
+        st.cadre.set_opacity(0)
+        tout.pack_start(st, False, False, 0)
+        if not a.sous_titres:
+            st.debut()
+
+    # the phone, as tall as the frame allows (its status line stays under it, dimmed)
+    gauche = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    prise = Gtk.Socket()
+    h_photo = H - 2 * marge - 26 - h_st
+    prise.set_size_request(int(h_photo * 0.47), H - 2 * marge - h_st)
+    gauche.pack_start(prise, True, True, 0)
+    cadre.pack_start(gauche, False, False, 0)
+
+    droite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=marge, homogeneous=True)
+    msc = Journal("osmo-msc", "le cœur de réseau : appels, SMS, inscriptions (journal en direct)", VERT, REGLES_MSC)
+    qemu = Journal("QEMU", "le téléphone émulé", BLEU, REGLES_QEMU)
+    droite.pack_start(msc, True, True, 0)
+    droite.pack_start(qemu, True, True, 0)
+    cadre.pack_start(droite, True, True, 0)
+
+    f.show_all()
+    if a.position:
+        x, y = (int(v) for v in a.position.split(","))
+        f.move(x, y)
+
+    enfant = [None]
+
+    def brancher():
+        if not os.path.isfile(a.gtk):
+            msc.ligne("magnetite-film-gtk : %s introuvable : pas de téléphone" % a.gtk)
+            return False
+        enfant[0] = subprocess.Popen([sys.executable, a.gtk, "--modele", a.modele, "--instance", str(a.instance),
+                                      "--hauteur", str(h_photo), "--plug", str(prise.get_id())],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return False
+    GLib.idle_add(brancher)
+    prise.connect("plug-added", lambda p: prise.set_size_request(-1, -1))
+
+    threading.Thread(target=suivre_msc, args=(msc, st if a.auto else None), daemon=True).start()
+    if a.sous_titres:
+        threading.Thread(target=suivre_fichier, args=(st, a.sous_titres), daemon=True).start()
+    threading.Thread(target=suivre_qemu, args=(qemu, a.instance), daemon=True).start()
+    try:
+        Gtk.main()
+    finally:
+        if enfant[0]:
+            enfant[0].terminate()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
