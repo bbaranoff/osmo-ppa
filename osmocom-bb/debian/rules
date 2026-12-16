@@ -32,7 +32,9 @@ override_dh_auto_build:
 	sed -i 's|^Libs: .*|& -lgsm -lopencore-amrnb -lasound -ltalloc|' $(P)/lib/pkgconfig/libosmogapk.pc
 	# The host apps' own configure captures this LDFLAGS; each link then force-keeps the comp128
 	# object exactly once. Keep the build's hardening flags too.
-	LDFLAGS="$$(dpkg-buildflags --get LDFLAGS) -L$(P)/lib -Wl,--whole-archive -losmoa3a8 -Wl,--no-whole-archive" $(MAKE) -C src nofirmware
+	# The forced object needs libosmogsm (osmo_auth_register, comp128): the static libraries follow it on the
+	# same line, else configure's first test program (no -losmogsm) fails: "C compiler cannot create executables".
+	LDFLAGS="$$(dpkg-buildflags --get LDFLAGS) -L$(P)/lib -Wl,--whole-archive -losmoa3a8 -Wl,--no-whole-archive $$($(PKG_CONFIG) --libs libosmogsm)" $(MAKE) -C src nofirmware
 
 override_dh_auto_install:
 	set -e; d=debian/osmocom-bb-host; install -d $$d/usr/bin $$d/usr/share/osmocom-bb $$d/usr/share/doc/osmocom-bb-host; \
