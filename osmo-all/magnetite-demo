@@ -1,0 +1,57 @@
+#!/bin/bash
+# magnetite-demo : sur le banc « osmo-all pbx magnetite », Magnetite (instance 2) redémarre (le
+# firmware de TI part de l'écran vide : « Searching », puis le réseau 00101), appelle le 600,
+# raccroche, reçoit un SMS du mobile du banc et l'ouvre.
+#   magnetite-demo [-B] [-i INSTANCE] [-n NUMERO] [-d SECONDES] [-m MSISDN] [TEXTE…]
+set -u
+BOOT=1 INST=2 NUM=600 DUREE=20 DEST=100102 VTY_MOBILE=4247
+while getopts Bi:n:d:m:h o; do case $o in
+    B) BOOT=0 ;;        # sans le redémarrage du téléphone
+    i) INST=$OPTARG ;; n) NUM=$OPTARG ;; d) DUREE=$OPTARG ;; m) DEST=$OPTARG ;;
+    *) sed -n 2,5p "$0"; exit 0 ;; esac; done
+shift $((OPTIND - 1))
+TEXTE=${*:-hello from bastien}
+SOCK=/tmp/calypso_keys$INST.sock
+[ "$INST" = 1 ] && SOCK=/tmp/calypso_keys.sock
+[ -S "$SOCK" ] || { echo "magnetite-demo : pas de clavier $SOCK (banc lancé ? osmo-all pbx magnetite)" >&2; exit 1; }
+
+touches() {     # touches TOUCHE… : appuie et relâche chaque touche sur le clavier de l'instance
+    python3 - "$SOCK" "$@" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+for t in sys.argv[2:]:
+    s.sendto(("press %s\n" % t).encode(), sys.argv[1]); time.sleep(0.25)
+    s.sendto(("release %s\n" % t).encode(), sys.argv[1]); time.sleep(0.5)
+PY
+}
+
+if [ "$BOOT" = 1 ]; then
+    # the phone alone, not the bench: its two windows of the tmux session (DSP, then firmware)
+    SES=${OSMO_ALL_SESSION:-osmo-all}
+    tmux has-session -t "$SES" 2>/dev/null || { echo "magnetite-demo : pas de session tmux $SES (osmo-all pbx magnetite)" >&2; exit 1; }
+    echo "magnetite-demo : Magnetite redémarre (firmware de TI, à froid)"
+    T0=$(date +%T)
+    tmux respawn-window -k -t "$SES:magnetite-dsp" && tmux respawn-window -k -t "$SES:magnetite" ||
+        { echo "magnetite-demo : fenêtres magnetite-dsp / magnetite introuvables dans $SES" >&2; exit 1; }
+    for i in $(seq 60); do
+        journalctl -u osmo-msc --since "$T0" --no-pager 2>/dev/null | grep -q "VLR: update for IMSI=.*MSISDN=$DEST" && break; sleep 2
+    done
+    [ "$i" = 60 ] && { echo "magnetite-demo : pas d'inscription du $DEST en 2 min" >&2; exit 1; }
+    echo "magnetite-demo : inscrit au réseau ($DEST)"; sleep 8
+fi
+echo "magnetite-demo : l'instance $INST compose le $NUM"
+touches $(echo "$NUM" | sed 's/\*/star /g; s/#/hash /g; s/[0-9]/& /g') ok
+echo "magnetite-demo : appel tenu $DUREE s (parle dans le micro : le 600 renvoie l'écho)"
+sleep "$DUREE"
+echo "magnetite-demo : raccroche"
+touches rsb                 # « End », la touche programmable de droite
+sleep 6
+
+echo "magnetite-demo : SMS « $TEXTE » du mobile du banc vers le $DEST"
+exec 3<>/dev/tcp/127.0.0.1/$VTY_MOBILE || { echo "magnetite-demo : VTY du mobile ($VTY_MOBILE) injoignable" >&2; exit 1; }
+printf 'enable\nsms 1 %s %s\n' "$DEST" "$TEXTE" >&3
+timeout 25 grep -a -m1 'SMS to' <&3 | tr -d '\r' | sed 's/^% */magnetite-demo : /'
+exec 3<&-
+sleep 8
+echo "magnetite-demo : « Read » : l'instance $INST ouvre le message"
+touches lsb; sleep 2; touches lsb     # « Read » : la liste, puis le texte

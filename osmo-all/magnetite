@@ -1,0 +1,17 @@
+#!/bin/bash
+# magnetite demo : tout d'un coup. Lance le banc s'il ne tourne pas (osmo-all pbx magnetite), ouvre
+# la fenêtre du téléphone et le journal d'osmo-msc côte à côte, filme, redémarre Magnetite (boot
+# du firmware de TI), appelle le 600, raccroche, envoie le SMS et l'ouvre.
+#   magnetite demo [options de magnetite-film]     le film va dans ~/Vidéos/
+#   magnetite film|appel|stop                      magnetite-film seul | magnetite-demo seul | osmo-all stop
+case "${1:-demo}" in
+    demo)  shift 2>/dev/null
+           if tmux has-session -t "${OSMO_ALL_SESSION:-osmo-all}" 2>/dev/null &&
+              tmux list-windows -t "${OSMO_ALL_SESSION:-osmo-all}" -F '#{window_name}' | grep -qx magnetite
+           then exec magnetite-film -a "$@"          # the bench runs: the phone alone reboots
+           else exec magnetite-film -b -a "$@"; fi ;; # no bench: start it, the boot is the bench's
+    film)  shift; exec magnetite-film "$@" ;;
+    appel) shift; exec magnetite-demo "$@" ;;
+    stop)  exec osmo-all stop ;;
+    *)     sed -n 2,6p "$0" ;;
+esac

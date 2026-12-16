@@ -1,7 +1,7 @@
 #!/bin/bash
 # osmo-all - the whole bench, started in one tmux session (2026-12-06).
 #
-#   osmo-all [--rom-ti|--rom-free|--no-rom] [ccch_scan] [pbx] [grgsm] [tmux]
+#   osmo-all [--rom-ti|--rom-free|--no-rom] [ccch_scan] [pbx] [grgsm] [magnetite] [a51] [gprs] [asm-logs] [no-gdb] [tmux]
 #
 #       always:     interface, osmocom, dspcon, qosmocon, then mobile
 #       --rom-ti    (default) the DSP runs the TI ROM (dspcon --dl-rom-web, ~/.cache/dspcon/rom)
@@ -14,6 +14,25 @@
 #       ccch_scan   ccch_scan INSTEAD of mobile (both take the layer 2 socket of qosmocon)
 #       pbx         also Asterisk and osmo-sip-connector (calls to 600, SIP)
 #       grgsm       also grgsm livemon on the radio of the interface
+#       magnetite   also a SECOND phone, beside the bench's: TI's own firmware (FreeCalypso
+#                   Magnetite, C139) on its own emulated DSP (TI ROM), as instance 2 of the
+#                   interface. Its stack and its menus are in the firmware: no mobile for it.
+#                   It registers (IMSI ...002, MSISDN 100102); signalling only, no voice yet.
+#                   The flash image: $OSMO_ALL_MAGNETITE, else firmware/magnetite/c139-flash.img
+#                   of $GSM_ROOT or of the home. Its window: osmo-c123-gtk.py --modele c139 --instance 2
+#       gprs        the packet side too: osmo-pcu is started with the core (PCU=1 for osmocom;
+#                   it is off by default)
+#       a51         the network ciphers: A5/1, authentication required (set on the running MSC
+#                   and BSC through their VTY, nothing written to their files: the next start
+#                   without a51 is back to what the files say, A5/0)
+#       no-gdb      without gdb on the ARM of the bench's phone (by default: telnet 0 44444, stub tcp::1235)
+#       asm-logs    the assembly logs of the ARM, for each phone of the bench (QEMU plugins of
+#                   qosmo/tools/qosmo-tbring, in $QOSMO_PLUGINS, else /usr/local/lib/qosmo):
+#                   /dev/shm/calypso_bus (+ .asm): every access of the firmware to a chip, with its
+#                   instruction: what osmo-gtk draws on the wires of its page « Puces » (the SIM,
+#                   the square waves); /dev/shm/qemu-tbring: the blocks executed, read by
+#                   tbring-dump with $OSMO_ALL_LOGS/<phone>-asm.log (-d in_asm) as its table.
+#                   Magnetite's are in /dev/shm/calypso2/. The ARM runs slower with them.
 #       tmux        join the tmux session at the end (without it: in the background, logs in
 #                   /tmp/osmo-all/*.log, osmo-all attach to join later)
 #
@@ -27,6 +46,10 @@ set -uo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 S="${OSMO_ALL_SESSION:-osmo-all}"
 MOBILE_CFG="${MOBILE_CFG:-$HOME/.osmocom/bb/mobile.cfg}"
+# THE CARD IN THE PHONE: QEMU's emulated SIM takes the subscriber of mobile.cfg (test-sim block: IMSI,
+# Ki), so that « sim reader 1 » in the VTY of mobile reads the same card through the firmware and the
+# SIM interface of the Calypso (seen in osmo-gtk, page Puces) instead of the software test card.
+SIM_ENV="env CALYPSO_SIM_CFG=$MOBILE_CFG"
 role() { if [ -t 2 ]; then printf '\033[1;33m%s\033[0m\n' "$*" >&2; else printf '%s\n' "$*" >&2; fi; }
 besoin() { local c; for c in "$@"; do command -v "$c" >/dev/null 2>&1 || { echo "osmo-all : commande $c absente" >&2; exit 1; }; done; }
 LOGS="${OSMO_ALL_LOGS:-/tmp/osmo-all}"
@@ -59,15 +82,33 @@ case "${1:-}" in
             if tmux has-session -t "$S" 2>/dev/null; then echo "osmo-all : session $S :"; tmux list-windows -t "$S" -F '  #{window_name}  #{pane_current_command}#{?pane_dead, (terminé),}'
             else echo "osmo-all : pas de session $S"; fi; exit 0 ;;
 esac
-pbx=0; grgsm=0; attach=0; l23=mobile; rom=ti
+pbx=0; grgsm=0; attach=0; l23=mobile; rom=ti; magnetite=0; a51=0; asm=0; gdb="${OSMO_ALL_GDB:-1}"
 for a in "$@"; do case "$a" in
     pbx|--pbx) pbx=1 ;; grgsm|--grgsm) grgsm=1 ;; ccch_scan|--ccch_scan) l23=ccch_scan ;; mobile) l23=mobile ;;
+    magnetite|--magnetite) magnetite=1 ;; a51|--a51|a5/1) a51=1 ;; gprs|--gprs|pcu) export PCU=1 ;; asm-logs|--asm-logs|asm) asm=1 ;; gdb|--gdb) gdb=1 ;; no-gdb|--no-gdb) gdb=0 ;;
     --rom-ti) rom=ti ;; --rom-free|--rom-libre) rom=libre ;; --no-rom) rom=aucune ;;
     tmux|--tmux|--attach) attach=1 ;; --no-attach) attach=0 ;; start|osmocom|interface|dspcon|qosmocon) ;;
-    *) echo "osmo-all : « $a » inconnu (--rom-ti, --rom-free, --no-rom, ccch_scan, pbx, grgsm, tmux ; --help)" >&2; exit 2 ;; esac; done
+    *) echo "osmo-all : « $a » inconnu (--rom-ti, --rom-free, --no-rom, ccch_scan, pbx, grgsm, magnetite, a51, gprs, asm-logs, tmux ; --help)" >&2; exit 2 ;; esac; done
 case $rom in ti) DSP="dspcon (ROM TI)" ;; libre) DSP="dspcon (ROM libre)" ;; *) DSP="sans DSP (couche 1 gr-gsm)" ;; esac
 role "osmo-all : tout le banc dans un tmux - interface, osmocom, $DSP, qosmocon, $l23"
 besoin tmux osmocom interface qosmocon "$l23"; [ "$rom" = aucune ] || besoin dspcon
+# magnetite: the TI firmware needs a DSP that runs TI's ROM, and its flash image
+MAG_IMG=""
+if [ "$magnetite" = 1 ]; then
+    [ "$rom" = aucune ] && { echo "osmo-all : magnetite : il lui faut un DSP (pas avec --no-rom)" >&2; exit 2; }
+    for f in "${OSMO_ALL_MAGNETITE:-}" "${GSM_ROOT:-/opt/GSM}/firmware/magnetite/c139-flash.img" "$HOME/firmware/magnetite/c139-flash.img" \
+             ${SUDO_USER:+"$(getent passwd "$SUDO_USER" | cut -d: -f6)/firmware/magnetite/c139-flash.img"}; do
+        [ -n "$f" ] && [ -f "$f" ] && { MAG_IMG="$f"; break; }
+    done
+    [ -n "$MAG_IMG" ] || { echo "osmo-all : magnetite : image flash absente (OSMO_ALL_MAGNETITE=..., ou ${GSM_ROOT:-/opt/GSM}/firmware/magnetite/c139-flash.img)" >&2; exit 1; }
+fi
+# a51: a few lines typed on a VTY of the network (bash /dev/tcp: no other program needed)
+vty() {   # PORT LINE...: 0 when the VTY took the lines
+    local port="$1" l; shift
+    exec 9<>"/dev/tcp/127.0.0.1/$port" || return 1
+    { printf 'enable\n'; for l in "$@"; do printf '%s\n' "$l"; done; printf 'end\n'; } >&9
+    sleep 0.5; exec 9>&-; return 0
+} 2>/dev/null
 # the DSP ROM: dspcon --dl-rom-web puts it in ~/.cache/dspcon/rom, and dspcon alone looks in
 # $GSM_ROOT (« ROM missing »: the DSP runs nothing, the mobile never finds the cell)
 ROMD="${DSPCON_ROM:-$HOME/.cache/dspcon/rom}"; DSPCON_ARGS=""; QOSMOCON_ARGS=""
@@ -124,6 +165,30 @@ elif [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
 elif [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
     echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (télécharge, puis s'arrête) ; ou --rom-free, --no-rom" >&2; exit 1
 fi
+# asm-logs: the QEMU arguments of a phone (its rings are in ITS /dev/shm: an instance has its own)
+asm_args() {   # NAME: the phone's name, for its in_asm table
+    [ "$asm" = 1 ] || return 0
+    echo "-plugin $ASM_LIB/libbusring.so,anneau=/dev/shm/calypso_bus -plugin $ASM_LIB/libtbring.so,anneau=/dev/shm/qemu-tbring -d in_asm -D $LOGS/$1-asm.log"
+}
+ASM_LIB="${QOSMO_PLUGINS:-/usr/local/lib/qosmo}"
+# GDB ON THE ARM OF THE BENCH'S PHONE, as the bench of before (c54x_exe/run.sh) had it: the gdbstub of
+# QEMU and the telnet console of qosmo (tools/gdb-telnet.py) - telnet 0 44444, Ctrl-C stops the ARM,
+# « continue & » resumes it. Nobody connected: no gdb runs, the ARM is not touched. The stub is NOT on
+# 1234: the radio of the bridge listens there. no-gdb / OSMO_ALL_GDB=0: without.
+GDB_STUB="${GDB_STUB:-1235}"; GDB_TELNET="${GDB_TELNET:-44444}"
+GDB_TELNET_PY="${GDB_TELNET_PY:-/usr/local/lib/qosmo/gdb/gdb-telnet.py}"
+FIRMWARE_ELF="${FIRMWARE_ELF:-${GSM_ROOT:-/opt/GSM}/firmware/board/compal_e88/layer1.highram.elf}"
+[ "$gdb" = 1 ] && [ ! -f "$GDB_TELNET_PY" ] && { echo "osmo-all : pas de console gdb ($GDB_TELNET_PY absent)" >&2; gdb=0; }
+qemu_plus() {  # the extra QEMU arguments of the bench's phone, after « -- »
+    local a="$(asm_args qosmocon)"
+    [ "$gdb" = 1 ] && a="$a -gdb tcp:127.0.0.1:$GDB_STUB"
+    [ -n "${a// /}" ] && echo " -- $a"
+}
+if [ "$asm" = 1 ]; then
+    for f in libbusring.so libtbring.so; do
+        [ -r "$ASM_LIB/$f" ] || { echo "osmo-all : asm-logs : $ASM_LIB/$f absent - une fois : sudo make -C <qosmo>/tools/qosmo-tbring install (ou QOSMO_PLUGINS=...)" >&2; exit 1; }
+    done
+fi
 tmux has-session -t "$S" 2>/dev/null && { echo "osmo-all : session $S déjà là (osmo-all attach, osmo-all stop)" >&2; exit 1; }
 # a VTY port already taken (a mobile left from a run): the new mobile would stop at once
 if [ "$l23" = mobile ] && ss -ltnH 2>/dev/null | grep -q '127.0.0.1:4247 '; then
@@ -135,6 +200,13 @@ fi
 # interface restarts a bridge left in the other mode.
 if [ "$rom" = aucune ]; then interface --grgsm || exit 1; else interface || exit 1; fi
 osmocom || exit 1
+if [ "$a51" = 1 ]; then
+    # the MSC asks for the ciphering and the authentication, the BSC allows A5/1 on its cell
+    for i in $(seq 100); do ss -ltnH 2>/dev/null | grep -q ':4254 ' && ss -ltnH 2>/dev/null | grep -q ':4242 ' && break; sleep 0.2; done
+    if vty 4254 "configure terminal" network "encryption a5 1" "authentication required" \
+       && vty 4242 "configure terminal" network "encryption a5 1"; then echo "osmo-all : a51 : MSC et BSC en A5/1, authentification exigée"
+    else echo "osmo-all : a51 : VTY du MSC (4254) ou du BSC (4242) injoignable : le réseau reste comme ses fichiers le disent" >&2; exit 1; fi
+fi
 [ "$pbx" = 1 ] && { command -v pbx >/dev/null && pbx || echo "osmo-all : pbx absent ou en échec" >&2; }
 mkdir -p "$LOGS"; NOMS=()
 # one window per program, and the window « global »: every one of them in its pane, side by side
@@ -155,15 +227,31 @@ ecoute="ss -lxH 2>/dev/null | grep -qw --"   # a socket somebody listens on (no 
 # qosmocon waits for the socket of the DSP (c54x_exe has loaded its ROM), the mobile for the
 # layer 2 socket of qosmocon, listening. --no-rom: no DSP, qosmocon at once with -D none.
 if [ "$rom" = aucune ]; then
-    fenetre qosmocon "qosmocon $QOSMOCON_ARGS"
+    fenetre qosmocon "$SIM_ENV qosmocon $QOSMOCON_ARGS$(qemu_plus)"
 else
     fenetre dspcon "dspcon $DSPCON_ARGS"
-    fenetre qosmocon "for i in \$(seq 300); do $ecoute $DSP_SOCK && break; sleep 0.2; done; qosmocon"
+    fenetre qosmocon "for i in \$(seq 300); do $ecoute $DSP_SOCK && break; sleep 0.2; done; $SIM_ENV qosmocon$(qemu_plus)"
 fi
 attente="for i in \$(seq 600); do $ecoute $L2_SOCK && break; sleep 0.2; done; sleep 1"
+[ "$gdb" = 1 ] && fenetre gdb "python3 $GDB_TELNET_PY --port $GDB_TELNET --stub $GDB_STUB --elf $FIRMWARE_ELF"
 if [ "$l23" = mobile ]; then fenetre mobile "$attente; mobile -c $MOBILE_CFG"
 else fenetre ccch_scan "$attente; ccch_scan -a ${OSMO_ALL_ARFCN:-1} -i 127.0.0.1"; fi
 [ "$grgsm" = 1 ] && fenetre grgsm "sleep 5; grgsm livemon"
+if [ "$magnetite" = 1 ]; then
+    # THE TI FIRMWARE AS INSTANCE 2 (as osmo-gtk-instances.sh start magnetite): its own /dev/shm, its
+    # DSP socket, its SIM (IMSI +1, subscriber made in the HLR by « interface instance 2 abonne »).
+    # The firmware writes its flash: it gets a copy. MS_MAGNETITE: the BSP follows the TI tasks;
+    # CALYPSO_BSP_RATTRAPE: it catches up with the BTS at boot; CALYPSO_TPU_DSP_EN_RELU: the TI
+    # layer 1 reads DSP_EN back (without it: « Searching » for ever); no ROM vocoder, no voice port.
+    MAG_N=2; MAG_SOCK="/tmp/calypso_dsp$MAG_N.sock"
+    cp "$MAG_IMG" "$LOGS/ms$MAG_N-flash.img" || { echo "osmo-all : magnetite : copie de $MAG_IMG impossible" >&2; exit 1; }
+    MAG_SIM="$(interface instance $MAG_N abonne)" || echo "osmo-all : magnetite : abonné HLR non créé, le réseau refusera sa SIM" >&2
+    MAG_ENV="env MS_MAGNETITE=1 CALYPSO_BSP_RATTRAPE=1 CALYPSO_TI_VOCODEUR_OFF=1 CALYPSO_VSP=0 CALYPSO_TPU_DSP_EN_RELU=1 CALYPSO_LCD=c139${MAG_SIM:+ CALYPSO_SIM_CFG=$MAG_SIM}"
+    pgrep -f "c54x_exe --arm $MAG_SOCK" >/dev/null 2>&1 || rm -f "$MAG_SOCK"
+    # after the bench's phone: its DSP socket is the one the instance must not take
+    fenetre magnetite-dsp "for i in \$(seq 300); do $ecoute $DSP_SOCK && break; sleep 0.2; done; $MAG_ENV interface instance $MAG_N dspcon $DSPCON_ARGS"
+    fenetre magnetite "for i in \$(seq 300); do $ecoute $MAG_SOCK && break; sleep 0.2; done; $MAG_ENV interface instance $MAG_N qosmocon -n -- -cpu ti925t -drive if=pflash,file=$LOGS/ms$MAG_N-flash.img,format=raw $(asm_args magnetite)"
+fi
 for n in "${NOMS[@]}"; do panneau "$n" "tail -n 30 -F $LOGS/$n.log"; done
 [ "$pbx" = 1 ] && panneau pbx "journalctl -n 20 -f -u asterisk -u osmo-sip-connector"
 i=0; for id in $(tmux list-panes -t "$S:global" -F '#{pane_id}'); do tmux select-pane -t "$id" -T "${TITRES[$i]:-}"; i=$((i+1)); done
@@ -175,6 +263,8 @@ if [ "$l23" = mobile ]; then
     if ss -ltnH 2>/dev/null | grep -q ':4247 '; then echo "osmo-all : le mobile : telnet 127.0.0.1 4247"
     else echo "osmo-all : le mobile n'a pas ouvert son VTY (4247) : voir $LOGS/mobile.log, $LOGS/qosmocon.log, $LOGS/dspcon.log" >&2; fi
 fi
+[ "$magnetite" = 1 ] && echo "osmo-all : magnetite : le C139 de TI, instance 2 (MSISDN 100102) ; il s'inscrit en une à deux minutes ; sa fenêtre : osmo-c123-gtk.py --modele c139 --instance 2"
+[ "$asm" = 1 ] && echo "osmo-all : asm-logs : /dev/shm/calypso_bus (osmo-gtk, page Puces), /dev/shm/qemu-tbring (tbring-dump -a $LOGS/qosmocon-asm.log)$( [ "$magnetite" = 1 ] && echo " ; Magnetite : /dev/shm/calypso2/, $LOGS/magnetite-asm.log")"
 echo "osmo-all : journaux $LOGS/*.log ; rejoindre : osmo-all attach ; arrêt : osmo-all stop"
 [ "$attach" = 1 ] && [ -t 1 ] && exec tmux attach -t "$S"
 exit 0
