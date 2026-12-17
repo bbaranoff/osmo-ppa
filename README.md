@@ -153,3 +153,17 @@ From the bench (repositories in /opt/GSM):
 
 Version: `0.1+git<date>.<commit>~noble<rev>`, taken from git. Launchpad refuses a version it
 already has: `--rev 2`.
+
+## Self-hosted apt repository (replaces the Launchpad PPA, 2026-12-17)
+
+The packages are published in the Debian registry of the Gitea of c54x.org (`https://c54x.org/git/c54x/`, distribution `noble`, component `main`):
+
+```sh
+sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc
+echo "deb [signed-by=/etc/apt/keyrings/c54x.asc] https://c54x.org/git/api/packages/c54x/debian noble main" | sudo tee /etc/apt/sources.list.d/c54x.list
+sudo apt update && sudo apt install osmo-banc-repo operator-full
+```
+
+- **Your own packages**: `./ppa.sh --binary --out DIR` builds `.deb` for this machine, `GITEA_TOKEN=... ./publish.sh DIR/*.deb` publishes them (any Gitea user can do it in their own namespace: `GITEA_OWNER=<you>`).
+- **Built on the VPS**: `vps/c54x-build` (installed by `vps/install.sh`, a systemd timer at 03:30) refreshes the pull mirrors, builds every repository of the bench with `ppa.sh --clone --binary` from those mirrors (git `insteadOf` sends `github.com/bbaranoff/*` to the Gitea), installs the missing build dependencies and publishes the new `.deb`. A commit already published is not rebuilt (same version = HTTP 409, ignored).
+- Launchpad is not needed anymore; its 183 packages were copied to the registry.
