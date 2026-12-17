@@ -1,0 +1,37 @@
+#!/bin/bash
+# c54x-build [repo ...] - builds the .deb of the bench on this VPS and publishes them in the Gitea apt repository
+# (https://c54x.org/git/c54x/ : noble/main). Run as root (a systemd timer does it every night); the packages are built as the
+# user "builder" from the pull mirrors of the Gitea (git's insteadOf sends github.com/bbaranoff/* to them), with osmo-ppa/ppa.sh --binary.
+# Version of a package = the commit: nothing is rebuilt (nor re-sent) for a commit already published.
+set -u
+BASE=/opt/c54x-build; API=http://127.0.0.1:3000/api/v1; REG=http://127.0.0.1:3000/api/packages/c54x/debian/pool/noble/main/upload
+TOK=$(cat /etc/c54x-build/token); LOG=$BASE/last.log
+mkdir -p $BASE; id builder >/dev/null 2>&1 || useradd -m -d $BASE/home -s /bin/bash builder
+chown -R builder: $BASE/home 2>/dev/null; mkdir -p $BASE/out $BASE/ppa; chown builder: $BASE/out
+exec > >(tee $LOG) 2>&1
+echo "== c54x-build $(date -Is)"
+# the mirrors up to date, now
+for r in $(curl -s -H "Authorization: token $TOK" "$API/repos/search?owner=c54x&mirror=true&limit=50" | python3 -c 'import sys,json;print(" ".join(r["name"] for r in json.load(sys.stdin)["data"]))'); do
+  curl -s -o /dev/null -X POST -H "Authorization: token $TOK" "$API/repos/c54x/$r/mirror-sync"; done
+sleep 20
+su builder -c "git config --global url.http://127.0.0.1:3000/c54x/.insteadOf https://github.com/bbaranoff/; git config --global safe.directory '*'"
+if [ -d $BASE/ppa/.git ]; then su builder -c "git -C $BASE/ppa pull -q --ff-only"; else rm -rf $BASE/ppa; su builder -c "git clone -q http://127.0.0.1:3000/c54x/osmo-ppa $BASE/ppa"; fi
+apt-get install -y -q dpkg-dev debhelper devscripts git build-essential fakeroot python3 curl >/dev/null 2>&1
+REPOS="${*:-operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all demo operator-full operator-tools osmo-gtk operator-iso operator-arm operator-docker}"
+ok=0; ko=0
+for r in $REPOS; do
+  rm -f $BASE/out/*.deb; built=0
+  for try in 1 2 3 4; do
+    o=$(su builder -c "cd $BASE/ppa && ./ppa.sh --clone --binary --only $r --out $BASE/out" 2>&1); rc=$?
+    [ $rc = 0 ] && { built=1; break; }
+    miss=$(printf '%s\n' "$o" | grep -o "Unmet build dependencies: .*" | head -1 | sed 's/Unmet build dependencies: //; s/([^)]*)//g; s/|[^ ]*//g')
+    [ -n "$miss" ] && { echo "  $r : build-deps: $miss"; apt-get install -y -q $miss >/dev/null 2>&1 || break; continue; }
+    break
+  done
+  [ $built = 1 ] || { echo "KO $r : $(printf '%s\n' "$o" | tail -3 | tr '\n' ' ')"; ko=$((ko+1)); continue; }
+  for d in $BASE/out/*.deb; do
+    c=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: token $TOK" --upload-file "$d" "$REG")
+    case $c in 201) echo "  published $(basename $d)";; 409) ;; *) echo "  upload KO $c $(basename $d)"; ko=$((ko+1));; esac
+  done; ok=$((ok+1))
+done
+echo "== done: $ok repositories built, $ko failures"
