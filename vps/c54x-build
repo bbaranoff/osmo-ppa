@@ -7,7 +7,7 @@ set -u
 BASE=/opt/c54x-build; API=http://127.0.0.1:3000/api/v1; REG=http://127.0.0.1:3000/api/packages/c54x/debian/pool/noble/main/upload
 TOK=$(cat /etc/c54x-build/token); LOG=$BASE/last.log
 mkdir -p $BASE; id builder >/dev/null 2>&1 || useradd -m -d $BASE/home -s /bin/bash builder
-chown -R builder: $BASE/home 2>/dev/null; mkdir -p $BASE/out $BASE/ppa; chown builder: $BASE/out
+chown -R builder: $BASE/home 2>/dev/null; mkdir -p $BASE/out; chown builder: $BASE/out
 exec > >(tee $LOG) 2>&1
 echo "== c54x-build $(date -Is)"
 # the mirrors up to date, now
@@ -15,7 +15,7 @@ for r in $(curl -s -H "Authorization: token $TOK" "$API/repos/search?owner=c54x&
   curl -s -o /dev/null -X POST -H "Authorization: token $TOK" "$API/repos/c54x/$r/mirror-sync"; done
 sleep 20
 su builder -c "git config --global url.http://127.0.0.1:3000/c54x/.insteadOf https://github.com/bbaranoff/; git config --global safe.directory '*'"
-if [ -d $BASE/ppa/.git ]; then su builder -c "git -C $BASE/ppa pull -q --ff-only"; else rm -rf $BASE/ppa; su builder -c "git clone -q http://127.0.0.1:3000/c54x/osmo-ppa $BASE/ppa"; fi
+if [ -d $BASE/ppa/.git ]; then su builder -c "git -C $BASE/ppa pull -q --ff-only"; else rm -rf $BASE/ppa; install -d -o builder $BASE/ppa; su builder -c "git clone -q http://127.0.0.1:3000/c54x/osmo-ppa $BASE/ppa"; fi
 apt-get install -y -q dpkg-dev debhelper devscripts git build-essential fakeroot python3 curl >/dev/null 2>&1
 REPOS="${*:-operator pbx interface osmocom-bb qosmo c54x gr-gsm sound smsc osmo-all demo operator-full operator-tools osmo-gtk operator-iso operator-arm operator-docker}"
 ok=0; ko=0
