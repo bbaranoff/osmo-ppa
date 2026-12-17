@@ -1,12 +1,13 @@
 # osmo-ppa
 
-**PPA: `ppa:pl4ystore/ppa`** (Ubuntu 24.04) - <https://launchpad.net/~pl4ystore/+archive/ubuntu/ppa>
+**apt repository: <https://c54x.org/git/c54x/>** (Ubuntu 24.04, hosted on the project's Gitea; it replaces the Launchpad PPA `ppa:pl4ystore/ppa`, whose packages were copied there)
 
 ## Install and run
 
 ```sh
 sudo apt install -y curl                                                       # 0. Ubuntu 24.04 does not ship curl (used by step 3)
-sudo add-apt-repository -y ppa:pl4ystore/ppa                                   # 1. the bench (this PPA)
+sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc   # 1. the bench: the key of the repository
+echo "deb [signed-by=/etc/apt/keyrings/c54x.asc] https://c54x.org/git/api/packages/c54x/debian noble main" | sudo tee /etc/apt/sources.list.d/c54x.list
 sudo apt update && sudo apt install -y osmo-banc-repo   # 2. Osmocom's own repository (the network): its list and its key, in the package
 sudo apt update && sudo apt install -y osmo-all      # or osmo-dsp: without GNU Radio, gr-osmosdr, gr-gsm
 sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); it fetches, then ends

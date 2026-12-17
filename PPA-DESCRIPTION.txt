@@ -10,7 +10,8 @@ It runs three things on one computer, with no radio hardware:
 INSTALL
 
   sudo apt install -y curl
-  sudo add-apt-repository -y ppa:pl4ystore/ppa
+  sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc
+  echo "deb [signed-by=/etc/apt/keyrings/c54x.asc] https://c54x.org/git/api/packages/c54x/debian noble main" | sudo tee /etc/apt/sources.list.d/c54x.list
   sudo apt update && sudo apt install -y osmo-banc-repo
   sudo apt update && sudo apt install -y operator-dsp
   sudo dspcon --dl-rom-web
