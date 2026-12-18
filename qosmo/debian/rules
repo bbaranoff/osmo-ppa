@@ -24,7 +24,7 @@ override_dh_auto_build:
 		&& $(MAKE) $(J) && $(MAKE) install
 	mkdir -p build && cd build && PKG_CONFIG="pkg-config --static" ../configure --target-list=arm-softmmu --enable-l1-grgsm \
 		--prefix=$(QP) --disable-werror --disable-docs --disable-download --enable-fdt=system \
-		--disable-curl
+		--disable-curl --disable-libudev --disable-libusb
 	ninja -C build $(J) qemu-system-arm tools/qosmocon/qosmocon
 
 override_dh_auto_install:
