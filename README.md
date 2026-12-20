@@ -44,7 +44,7 @@ By hand, one command per terminal:
 | `qosmocon` | qosmo | the Calypso ARM in QEMU, with the layer 1 firmware |
 | `mobile`, `ccch_scan`... | osmocom-bb-host | the phone's layers 2-3. `~/.osmocom/bb/mobile.cfg`: the voice by the DSP ROM (`io-handler l1phy`, with dspcon); `mobile_grgsm.cfg`: by gapk, for `grgsm_exe` |
 | `grgsm capture\|decode\|livemon` | osmo-banc-interface + gr-gsm | gr-gsm on the radio of the interface, as on real air |
-| `pbx` | osmo-banc-pbx | Asterisk and osmo-sip-connector |
+| `pbx` | osmo-banc-pbx | Asterisk and osmo-sip-connector. Data calls (CSD) stay in the MNCC switch of osmo-banc-operator (unit `osmo-mncc-csd`, between the MSC and osmo-sip-connector) |
 | `install_configs` | osmo-banc-operator | the configurations at their places, rendered with their default values; done by the package at install |
 | `osmo-all [ccch_scan] [pbx] [grgsm] [tmux]` | osmo-dsp | all of the above in one tmux session: a pane each, a window each |
 
