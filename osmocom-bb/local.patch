@@ -499,3 +499,56 @@ index f769c3e9..8c253ea2 100755
  				dt = 0
  
  			if self._breaker.wait(dt * ns):
+diff --git a/src/host/layer23/include/osmocom/bb/common/osmocom_data.h b/src/host/layer23/include/osmocom/bb/common/osmocom_data.h
+index 935c02b..02b1f5b 100644
+--- a/src/host/layer23/include/osmocom/bb/common/osmocom_data.h
++++ b/src/host/layer23/include/osmocom/bb/common/osmocom_data.h
+@@ -24,6 +24,7 @@ enum osmobb_l1ctl_sig {
+ 	S_L1CTL_TCH_MODE_CONF,
+ 	S_L1CTL_LOSS_IND,
+ 	S_L1CTL_NEIGH_PM_IND,
++	S_L1CTL_CCCH_LOSS,	/* 8 bad BCCH/CCCH blocks in a row (struct osmocom_ms) */
+ };
+ 
+ enum osmobb_global_sig {
+diff --git a/src/host/layer23/src/common/l1ctl.c b/src/host/layer23/src/common/l1ctl.c
+index 9497910..7217f35 100644
+--- a/src/host/layer23/src/common/l1ctl.c
++++ b/src/host/layer23/src/common/l1ctl.c
+@@ -274,6 +274,20 @@ static int rx_ph_data_ind(struct osmocom_ms *ms, struct msgb *msg)
+ 		}
+ 	}
+ 
++	/* The cell read out of step (sync one frame off): every BCCH/CCCH block is bad, for ever.
++	 * mobile sees it by its own means; modem has no other sign of it. */
++	if (chan_type == RSL_CHAN_BCCH || chan_type == RSL_CHAN_PCH_AGCH) {
++		static struct { struct osmocom_ms *ms; unsigned int n; } bad;
++		if (bad.ms != ms || dl->fire_crc < 2) {
++			bad.ms = ms;
++			bad.n = 0;
++		}
++		if (dl->fire_crc >= 2 && ++bad.n >= 8) {
++			bad.n = 0;
++			osmo_signal_dispatch(SS_L1CTL, S_L1CTL_CCCH_LOSS, ms);
++		}
++	}
++
+ 	if (dl->fire_crc >= 2) {
+ 		LOGP(DL1C, LOGL_NOTICE, "Dropping frame with %u bit errors\n",
+ 			dl->num_biterr);
+diff --git a/src/host/layer23/src/modem/app_modem.c b/src/host/layer23/src/modem/app_modem.c
+index 2787ec7..e9d2705 100644
+--- a/src/host/layer23/src/modem/app_modem.c
++++ b/src/host/layer23/src/modem/app_modem.c
+@@ -255,6 +255,11 @@ static int global_signal_cb(unsigned int subsys, unsigned int signal,
+ 		/* Retry: */
+ 		modem_sync_to_cell(ms);
+ 		break;
++	case S_L1CTL_CCCH_LOSS:
++		ms = signal_data;
++		LOGP(DCS, LOGL_NOTICE, "S_L1CTL_CCCH_LOSS: BCCH/CCCH unreadable, sync again\n");
++		modem_sync_to_cell(ms);
++		break;
+ 	}
+ 
+ 	return 0;

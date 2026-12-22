@@ -3,7 +3,7 @@ Section: net
 Priority: optional
 Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
 Build-Depends: debhelper-compat (= 13), autoconf, automake, libtool, pkg-config, python3,
- libtalloc-dev, libsctp-dev, liblua5.3-dev, libgsm1-dev, libopencore-amrnb-dev, libasound2-dev
+ libtalloc-dev, libsctp-dev, libmnl-dev, liblua5.3-dev, libgsm1-dev, libopencore-amrnb-dev, libasound2-dev
 Standards-Version: 4.6.2
 Homepage: https://github.com/bbaranoff/osmocom-bb
 Rules-Requires-Root: no

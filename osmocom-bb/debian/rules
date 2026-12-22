@@ -15,7 +15,7 @@ override_dh_auto_test:
 
 override_dh_auto_build:
 	cd deps/libosmocore && autoreconf -fi && ./configure $(STATIC) --disable-doxygen --disable-pcsc \
-		--disable-libusb --disable-libsctp --disable-libmnl --disable-uring --disable-gnutls \
+		--disable-libusb --disable-libsctp --enable-libmnl --disable-uring --disable-gnutls \
 		--disable-systemd-logging --disable-utilities --disable-gb --disable-sim --disable-usb \
 		--disable-external-tests && $(MAKE) $(J) && $(MAKE) install
 	# static libosmogsm: COMP128v1 registers through a constructor in auth_comp128v1.o, which nothing
