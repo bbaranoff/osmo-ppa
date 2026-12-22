@@ -124,7 +124,8 @@ if [ "$rom" = libre ]; then
     export CALYPSO_VSP="${CALYPSO_VSP:-1}"
     if [ "$CALYPSO_VSP" = 1 ] && [ "$l23" = mobile ] && [ -r "$MOBILE_CFG" ]; then
         mkdir -p "$LOGS"
-        awk '/^[[:space:]]*(io-handler|io-tch-format|alsa-output-dev|alsa-input-dev)[[:space:]]/ { next }
+        awk '/^ ?[^[:space:]!]/ { voix = ($1 == "tch-voice") }
+             voix && /^[[:space:]]*(io-handler|io-tch-format|alsa-output-dev|alsa-input-dev)[[:space:]]/ { next }
              { print }
              /^[[:space:]]*tch-voice[[:space:]]*$/ { print "  io-handler l1phy" }' "$MOBILE_CFG" > "$LOGS/mobile-l1phy.cfg"
         grep -q "io-handler l1phy" "$LOGS/mobile-l1phy.cfg" && MOBILE_CFG="$LOGS/mobile-l1phy.cfg" \
@@ -145,7 +146,8 @@ if [ "$rom" = libre ]; then
         # decodes them without error, and the speech comes out as noise (checked: BTS uplink RTP ==
         # TI->RTP of each mobile frame, 299/299).
         OSMO_ALL_ALSA_OUT="${OSMO_ALL_ALSA_OUT:-default}" OSMO_ALL_ALSA_IN="${OSMO_ALL_ALSA_IN:-default}" \
-        awk '/^[[:space:]]*(io-handler|io-tch-format|alsa-output-dev|alsa-input-dev)[[:space:]]/ { next }
+        awk '/^ ?[^[:space:]!]/ { voix = ($1 == "tch-voice") }
+             voix && /^[[:space:]]*(io-handler|io-tch-format|alsa-output-dev|alsa-input-dev)[[:space:]]/ { next }
              { print }
              /^[[:space:]]*tch-voice[[:space:]]*$/ { print "  io-handler gapk"; print "  io-tch-format ti"; print "  alsa-output-dev " ENVIRON["OSMO_ALL_ALSA_OUT"]; print "  alsa-input-dev " ENVIRON["OSMO_ALL_ALSA_IN"] }' \
             "$MOBILE_CFG" > "$LOGS/mobile-gapk.cfg"
@@ -164,6 +166,23 @@ elif [ "$rom" = aucune ]; then
 elif [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
 elif [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
     echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (télécharge, puis s'arrête) ; ou --rom-free, --no-rom" >&2; exit 1
+fi
+# THE DATA CALLS (CSD, « call 1 9600 data » on the VTY of the mobile): without a tch-data block the mobile
+# signals the call and drops the bytes. With it they go through a UNIX socket, OSMO_ALL_DATA_SOCK
+# (/tmp/ms_data), 9600 8N1 transparent, in the frame order of the DSP (io-tch-format ti). Added in a copy of
+# the configuration, unless it has its own tch-data. Not with --no-rom: the host layer 1 codes speech only.
+if [ "$l23" = mobile ] && [ "$rom" != aucune ] && [ -r "$MOBILE_CFG" ] && ! grep -q '^ tch-data' "$MOBILE_CFG"; then
+    mkdir -p "$LOGS"
+    if OSMO_ALL_DATA_SOCK="${OSMO_ALL_DATA_SOCK:-/tmp/ms_data}" \
+        awk 'function data() { print " tch-data"; print "  io-handler unix-sock"; print "  io-tch-format ti"
+                 print "  unix-socket " ENVIRON["OSMO_ALL_DATA_SOCK"]; print "  call-params type-rate 71"
+                 print "  call-params ce transparent"; print "  call-params async"; print "  call-params async nr-stop-bits 1"
+                 print "  call-params async nr-data-bits 8"; print "  call-params async parity none"; fait = 1 }
+             /^[^[:space:]!]/ { ms = ($1 == "ms") }
+             ms && !fait && /^ (no )?shutdown/ { data() }
+             { print } END { exit !fait }' "$MOBILE_CFG" > "$LOGS/mobile-data.cfg"
+    then MOBILE_CFG="$LOGS/mobile-data.cfg"
+    else echo "osmo-all : bloc tch-data non ajouté à $MOBILE_CFG : pas d'appel data" >&2; fi
 fi
 # asm-logs: the QEMU arguments of a phone (its rings are in ITS /dev/shm: an instance has its own)
 asm_args() {   # NAME: the phone's name, for its in_asm table

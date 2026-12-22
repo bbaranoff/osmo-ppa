@@ -46,7 +46,7 @@ By hand, one command per terminal:
 | `grgsm capture\|decode\|livemon` | osmo-banc-interface + gr-gsm | gr-gsm on the radio of the interface, as on real air |
 | `pbx` | osmo-banc-pbx | Asterisk and osmo-sip-connector. Data calls (CSD) stay in the MNCC switch of osmo-banc-operator (unit `osmo-mncc-csd`, between the MSC and osmo-sip-connector) |
 | `install_configs` | osmo-banc-operator | the configurations at their places, rendered with their default values; done by the package at install |
-| `osmo-all [ccch_scan] [pbx] [grgsm] [tmux]` | osmo-dsp | all of the above in one tmux session: a pane each, a window each |
+| `osmo-all [ccch_scan] [pbx] [grgsm] [tmux]` | osmo-dsp | all of the above in one tmux session: a pane each, a window each. Data calls (CSD): `call 1 9600 data` on the VTY of the mobile, the bytes on the UNIX socket `/tmp/ms_data` (`interface instance N mobile`: `/tmp/ms_data<N>`) |
 
 State of this text (2026-12-06). Done on the bench: registration and a call to 600 with these
 programs; `grgsm capture` then `grgsm decode` on the radio (SCH and System Information read).
