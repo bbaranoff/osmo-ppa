@@ -49,10 +49,16 @@ override_dh_auto_install:
 	install -m644 c54x_exe/rom/SHA256SUMS.* c54x_exe/rom/calypso_dsp.Registers.bin $$c/opt/GSM/c54x_exe/rom/; \
 	install -m755 c54x_exe/rom/fetch-rom.sh $$c/opt/GSM/c54x_exe/rom/; \
 	install -d $$c/opt/GSM/c54x_exe/rom-libre/images; install -m644 _rom/* $$c/opt/GSM/c54x_exe/rom-libre/images/; \
+	install -m755 c54x_exe/harvard.sh $$c/opt/GSM/c54x_exe/; cp -r c54x_exe/harvard $$c/opt/GSM/c54x_exe/; \
+	find $$c/opt/GSM/c54x_exe/harvard -name __pycache__ -prune -exec rm -rf {} +; ln -s /opt/GSM/c54x_exe/harvard.sh $$c/usr/bin/harvard; \
 	ln -s /opt/GSM/c54x_exe/dspcon $$c/usr/bin/dspcon; ln -s /opt/GSM/c54x_exe/c54x_exe $$c/usr/bin/c54x_exe; \
 	g=debian/grgsm-exe; install -d $$g/usr/bin; install -m755 grgsm_exe/grgsm_exe $$g/usr/bin/; \
 	! find debian/c54x-exe debian/grgsm-exe \( -name 'calypso_dsp.*ROM*.bin' -not -path '*/rom-libre/images/*' \) -o -name '*dump*.txt' -o -name 'layer1*' | grep .   # never the TI ROM (the free one is ours)
 
+
+# harvard finds the state of the running core with gdb, in the executable itself: c54x_exe keeps its symbols
+override_dh_strip:
+	dh_strip -Xc54x_exe/c54x_exe
 
 override_dh_auto_clean:
 	rm -rf _deps _tic _rom _tic.log
