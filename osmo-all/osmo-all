@@ -163,6 +163,18 @@ if [ "$rom" = libre ]; then
     fi
 elif [ "$rom" = aucune ]; then
     QOSMOCON_ARGS="-D none"
+    # no DSP, so no vocoder in it: the mobile vocodes (io-handler gapk of mobile_grgsm.cfg). A MOBILE_CFG
+    # given by hand is kept. Root has no sound server: gapk takes the one of the desktop session.
+    [ "$MOBILE_CFG" = "$HOME/.osmocom/bb/mobile.cfg" ] && [ -r "$HOME/.osmocom/bb/mobile_grgsm.cfg" ] \
+        && MOBILE_CFG="$HOME/.osmocom/bb/mobile_grgsm.cfg"
+    # the frame counter of the last run: the bridge starts from it, QEMU from 0, and the uplink speech is
+    # dropped until QEMU has caught up (more than a minute of call)
+    rm -f /dev/shm/calypso_tch_ul
+    if [ -z "${PULSE_SERVER:-}" ] && ! pactl info >/dev/null 2>&1; then
+        for s in /run/user/*/pulse/native; do
+            [ -S "$s" ] && PULSE_SERVER="unix:$s" pactl info >/dev/null 2>&1 && { export PULSE_SERVER="unix:$s"; break; }
+        done
+    fi
 elif [ -s "$ROMD/calypso_dsp.PROM0.bin" ]; then DSPCON_ARGS="-r $ROMD"
 elif [ ! -s "${GSM_ROOT:-/opt/GSM}/calypso_dsp.PROM0.bin" ]; then
     echo "osmo-all : la ROM du DSP manque ($ROMD) - une fois : sudo dspcon --dl-rom-web (télécharge, puis s'arrête) ; ou --rom-free, --no-rom" >&2; exit 1
