@@ -1,13 +1,12 @@
 # osmo-ppa
 
-**apt repository: <https://c54x.org/git/c54x/>** (Ubuntu 24.04, hosted on the project's Gitea; it replaces the Launchpad PPA `ppa:pl4ystore/ppa`, whose packages were copied there)
+**PPA: <https://launchpad.net/~pl4ystore/+archive/ubuntu/ppa>** (`ppa:pl4ystore/ppa`, Ubuntu 24.04): the source of the packages. <https://c54x.org/git/c54x/> is a mirror of it.
 
 ## Install and run
 
 ```sh
-sudo apt install -y curl                                                       # 0. Ubuntu 24.04 does not ship curl (used by step 3)
-sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc   # 1. the bench: the key of the repository
-echo "deb [signed-by=/etc/apt/keyrings/c54x.asc] https://c54x.org/git/api/packages/c54x/debian noble main" | sudo tee /etc/apt/sources.list.d/c54x.list
+sudo apt install -y curl software-properties-common     # 0. curl (used by step 3) and add-apt-repository
+sudo add-apt-repository -y ppa:pl4ystore/ppa            # 1. the bench: the Launchpad PPA
 sudo apt update && sudo apt install -y osmo-banc-repo   # 2. Osmocom's own repository (the network): its list and its key, in the package
 sudo apt update && sudo apt install -y osmo-all      # or osmo-dsp: without GNU Radio, gr-osmosdr, gr-gsm
 sudo dspcon --dl-rom-web        # 3. once: the TI DSP ROM, from FreeCalypso (your choice: it is in no package); it fetches, then ends
@@ -154,9 +153,9 @@ From the bench (repositories in /opt/GSM):
 Version: `0.1+git<date>.<commit>~noble<rev>`, taken from git. Launchpad refuses a version it
 already has: `--rev 2`.
 
-## Self-hosted apt repository (replaces the Launchpad PPA, 2026-12-17)
+## The mirror on c54x.org
 
-The packages are published in the Debian registry of the Gitea of c54x.org (`https://c54x.org/git/c54x/`, distribution `noble`, component `main`):
+The Launchpad PPA is the reference: a fix is published when it is there. The Debian registry of the Gitea of c54x.org (`https://c54x.org/git/c54x/`, distribution `noble`, component `main`) is a mirror. To install from it instead of the PPA:
 
 ```sh
 sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc
@@ -166,4 +165,3 @@ sudo apt update && sudo apt install osmo-banc-repo operator-full
 
 - **Your own packages**: `./ppa.sh --binary --out DIR` builds `.deb` for this machine, `GITEA_TOKEN=... ./publish.sh DIR/*.deb` publishes them (any Gitea user can do it in their own namespace: `GITEA_OWNER=<you>`).
 - **Built on the VPS**: `vps/c54x-build` (installed by `vps/install.sh`, a systemd timer at 03:30) refreshes the pull mirrors, builds every repository of the bench with `ppa.sh --clone --binary` from those mirrors (git `insteadOf` sends `github.com/bbaranoff/*` to the Gitea), installs the missing build dependencies and publishes the new `.deb`. A commit already published is not rebuilt (same version = HTTP 409, ignored).
-- Launchpad is not needed anymore; its 183 packages were copied to the registry.
