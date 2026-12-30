@@ -11,7 +11,7 @@ Rules-Requires-Root: no
 
 Package: qosmo
 Architecture: amd64 arm64
-Depends: ${shlibs:Depends}, ${misc:Depends}, curl
+Depends: ${shlibs:Depends}, ${misc:Depends}, curl, python3, gdb-multiarch
 Conflicts: osmo-build-qosmo, osmo-build-qosmocon
 Replaces: osmo-build-qosmo, osmo-build-qosmocon
 Description: QEMU with the Calypso phone machine, and qosmocon
@@ -19,3 +19,7 @@ Description: QEMU with the Calypso phone machine, and qosmocon
  /opt/GSM/qemu-install, and qosmocon, which starts it, loads the OsmocomBB
  firmware and serves L1CTL on /tmp/osmocom_l2 (mobile, ccch_scan).
  The firmware is in no package: qosmocon --dl-l1-web fetches it.
+ .
+ In /usr/local/lib/qosmo/gdb, where osmo-all looks for it: gdb-telnet.py (a
+ gdb-multiarch on the ARM, served on telnet 44444) and its commands (cmd.gdb,
+ lighting.gdb, demo-layer1.py).

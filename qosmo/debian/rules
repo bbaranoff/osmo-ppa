@@ -4,6 +4,7 @@ P := $(CURDIR)/_deps
 export PKG_CONFIG_PATH := $(P)/lib/pkgconfig
 J := -j$(shell nproc)
 QP := /opt/GSM/qemu-install
+GT := /usr/local/lib/qosmo/gdb
 OPT := -O2 -g -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-sign-compare
 
 # no LTO: QEMU sets its own flags, and fat LTO objects triple the build tree
@@ -32,7 +33,13 @@ override_dh_auto_install:
 	install -d $$q$(QP)/bin $$q$(QP)/share/qemu $$q/usr/bin; \
 	install -m755 build/qemu-system-arm build/tools/qosmocon/qosmocon $$q$(QP)/bin/; \
 	cp -r pc-bios/keymaps $$q$(QP)/share/qemu/ 2>/dev/null || true; \
-	ln -s $(QP)/bin/qosmocon $$q/usr/bin/qosmocon
+	ln -s $(QP)/bin/qosmocon $$q/usr/bin/qosmocon; \
+	install -d $$q$(GT); install -m755 tools/gdb-telnet.py $$q$(GT)/; \
+	install -m644 tools/cmd.gdb tools/lighting.gdb tools/demo-layer1.py $$q$(GT)/
+
+# gdb-telnet.py and its commands are installed under /usr/local on purpose (osmo-all and talk.sh look
+# for them there): dh_usrlocal would refuse the files
+override_dh_usrlocal:
 
 override_dh_auto_clean:
 	rm -rf _deps build

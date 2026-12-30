@@ -10,3 +10,11 @@ License: GPL-2+
  (GPL-2+), unmodified; subprojects/ as QEMU fetches them (dtc: GPL-2+ or BSD-2;
  berkeley-softfloat-3: BSD-3; keycodemapdb: GPL-2+ or BSD-3). On Debian systems
  the GNU GPL version 2 is in /usr/share/common-licenses/GPL-2.
+
+Files: opt/GSM/c54x_exe/build-tic54x/gas/as-new opt/GSM/c54x_exe/build-tic54x/binutils/objdump
+Copyright: 1986-2024 Free Software Foundation, Inc.
+License: GPL-3+
+ GNU binutils (https://www.gnu.org/software/binutils), unmodified, built for the
+ target tic54x-coff from the tarball of Ubuntu's package binutils-source (its
+ source: apt source binutils). On Debian systems the GNU GPL version 3 is in
+ /usr/share/common-licenses/GPL-3.

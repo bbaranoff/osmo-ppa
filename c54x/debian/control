@@ -21,7 +21,8 @@ Description: The Calypso DSP (TI C54x) emulated outside QEMU, and dspcon
  dspcon --dl-rom-web fetches FreeCalypso's dump when you ask (dspcon -h).
  .
  harvard is a shell on the running DSP (registers, memory, pause, the identity of
- the cell...); it needs gdb. Its offline commands need the sources of c54x_exe.
+ the cell...); it needs gdb. With it, gas and objdump of GNU binutils for the
+ C54x (tic54x-coff), in build-tic54x: what harvard assembles and disassembles with.
  .
  Recommended with it, osmo-banc-perf (banc-rt) puts the DSP, QEMU and the bridge
  in SCHED_RR: in lockstep against the BTS, a DSP left at nice 0 misses frames
