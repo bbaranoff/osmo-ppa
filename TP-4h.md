@@ -2,7 +2,7 @@
 
 *[English version](https://c54x.org/tp/en/)* · **Votre variante, avec vos propres valeurs aléatoires : [c54x.org/tp/gen_seed](https://c54x.org/tp/gen_seed/)**
 
-Ce TP utilise les paquets du dépôt apt de c54x.org (<https://c54x.org/git/c54x/>). Sur un seul ordinateur, on monte :
+Ce TP utilise les paquets du PPA `ppa:pl4ystore/ppa`. Sur un seul ordinateur, on monte :
 
 - un réseau Osmocom complet : STP, HLR, MGW, MSC, BSC et BTS ;
 - une interface air simulée ;
@@ -14,7 +14,7 @@ On finit par passer un appel, échanger des SMS, regarder l'air comme avec une r
 
 À la fin du TP, vous savez :
 
-1. installer le banc à partir du dépôt apt de c54x.org, et dire ce que fait chaque paquet ;
+1. installer le banc à partir du PPA, et dire ce que fait chaque paquet ;
 2. démarrer le réseau, puis le téléphone, un élément à la fois, et vérifier chaque étape ;
 3. suivre une inscription (Location Update) du côté du téléphone et du côté du réseau ;
 4. passer un appel et envoyer un SMS entre deux téléphones ;
@@ -26,7 +26,7 @@ On finit par passer un appel, échanger des SMS, regarder l'air comme avec une r
 - Ubuntu 24.04 (noble), sur une machine physique ou une VM : 4 cœurs, 8 Go de RAM, 15 Go libres.
 - Un compte avec `sudo`, et un accès à Internet pour l'installation.
 - Savoir utiliser un terminal, `tmux` et `telnet`. Avoir des notions de GSM : cellule, IMSI, Ki, MSC/HLR.
-- Wireshark : il n'est pas dans le dépôt de c54x.org, on l'installe à l'étape 3.
+- Wireshark : il n'est pas dans le PPA, on l'installe à l'étape 3.
 
 ## Déroulé
 
@@ -53,14 +53,13 @@ Dans ce texte, `$` désigne une commande à taper dans le shell et `>` une comma
 ### 1.1 Le dépôt et les paquets
 
 ```
-$ sudo apt update && sudo apt install -y curl
-$ sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc
-$ echo "deb [signed-by=/etc/apt/keyrings/c54x.asc] https://c54x.org/git/api/packages/c54x/debian noble main" | sudo tee /etc/apt/sources.list.d/c54x.list
+$ sudo apt install -y curl
+$ sudo add-apt-repository -y ppa:pl4ystore/ppa
 $ sudo apt update && sudo apt install -y osmo-banc-repo
 $ sudo apt update && sudo apt install -y operator-full
 ```
 
-L'ordre compte. Les lignes `curl` et `echo` ajoutent le dépôt du banc et sa clé. `osmo-banc-repo` ajoute le dépôt apt d'Osmocom (`osmocom:/latest`). Sans lui, apt installe les paquets Osmocom plus anciens d'Ubuntu, et le banc ne fonctionne pas avec eux.
+L'ordre compte. `osmo-banc-repo` ajoute le dépôt apt d'Osmocom (`osmocom:/latest`). Sans lui, apt installe les paquets Osmocom plus anciens d'Ubuntu, et le banc ne fonctionne pas avec eux.
 
 Quel paquet choisir :
 
@@ -69,7 +68,7 @@ Quel paquet choisir :
 | `operator-dsp` | le banc seul : réseau, interface, DSP, QEMU, mobile, PBX |
 | `operator-grgsm` | le banc sans le DSP émulé, avec gr-gsm à la place |
 | `operator-full` | les deux : **c'est celui du TP** |
-| `operator-ppa` | tout le dépôt de c54x.org, y compris `osmo-gtk`, `operator-tools` et les modules `osmo-banc-*` |
+| `operator-ppa` | tout le PPA, y compris `osmo-gtk`, `operator-tools` et les modules `osmo-banc-*` |
 
 Si `osmo-gtk` n'est pas installé (il ne l'est pas avec `operator-full`), installez-le pour la partie 5 : `sudo apt install -y osmo-gtk`.
 

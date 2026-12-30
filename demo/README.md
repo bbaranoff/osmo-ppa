@@ -1,11 +1,6 @@
 # osmo-banc-demo
 
 ```sh
-# once: the apt repository of c54x.org and its key, then Osmocom's
-sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc
-echo "deb [signed-by=/etc/apt/keyrings/c54x.asc] https://c54x.org/git/api/packages/c54x/debian noble main" | sudo tee /etc/apt/sources.list.d/c54x.list
-sudo apt update && sudo apt install -y osmo-banc-repo && sudo apt update
-
 sudo apt install demo               # = osmo-banc-demo: osmo-dsp, asciinema, tmux, figlet
 demo                                # the whole demo, recorded: ~/osmo-banc-demo-DATE.cast
 demo --rejouer                      # replays it (full-screen terminal, large font): for the projector
@@ -23,7 +18,7 @@ What it plays, typed live in tmux and recorded by asciinema (dspcon, qosmocon an
 | tab 3 mobile | `mobile`, left to register (`service is normal`) |
 | the round 1 -> 2 -> 3 -> 4 | each tab again, explained; then in tab 4 |
 | tab 4 appel | `banc-son` (the microphone: a dead input is switched to a live one), then `telnet 0 4247`: `enable`, `show ms`, `call 1 600` (Asterisk's echo), `call 1 hangup` |
-| the end | only `# apt: github.com/bbaranoff/c54x.org` (the page with the lines that add the apt repository), `sudo apt update`, `sudo apt install demo` |
+| the end | only `sudo add-apt-repository ppa:pl4ystore/ppa`, `sudo apt update`, `sudo apt install demo` |
 
 The DSP ROM and the layer 1 firmware are fetched first only when they are missing (they are in no package).
 Subtitles explain every step on two yellow lines at the bottom; the tab bar stays on top.

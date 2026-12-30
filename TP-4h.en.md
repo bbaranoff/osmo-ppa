@@ -2,7 +2,7 @@
 
 *[Version française](https://c54x.org/tp/)* · **Your variant, with your own random values: [c54x.org/tp/gen_seed](https://c54x.org/tp/gen_seed/)**
 
-This lab uses the packages of the apt repository of c54x.org (<https://c54x.org/git/c54x/>). On a single computer, you build:
+This lab uses the packages of the PPA `ppa:pl4ystore/ppa`. On a single computer, you build:
 
 - a complete Osmocom network: STP, HLR, MGW, MSC, BSC and BTS;
 - a simulated air interface;
@@ -14,7 +14,7 @@ By the end you make a call, exchange text messages, look at the air as you would
 
 At the end of the lab, you can:
 
-1. install the bench from the apt repository of c54x.org, and say what each package does;
+1. install the bench from the PPA, and say what each package does;
 2. start the network, then the phone, one piece at a time, and check each step;
 3. follow a registration (Location Update) from the phone's side and from the network's side;
 4. make a call and send a text message between two phones;
@@ -26,7 +26,7 @@ At the end of the lab, you can:
 - Ubuntu 24.04 (noble), on a physical machine or a VM: 4 cores, 8 GB of RAM, 15 GB free.
 - An account with `sudo`, and Internet access for the installation.
 - Knowing how to use a terminal, `tmux` and `telnet`. Basic GSM notions: cell, IMSI, Ki, MSC/HLR.
-- Wireshark: it is not in the c54x.org repository, you install it in part 3.
+- Wireshark: it is not in the PPA, you install it in part 3.
 
 ## Schedule
 
@@ -53,14 +53,13 @@ In this text, `$` marks a command typed in the shell and `>` a command typed in 
 ### 1.1 The repository and the packages
 
 ```
-$ sudo apt update && sudo apt install -y curl
-$ sudo curl -fsSL https://c54x.org/git/api/packages/c54x/debian/repository.key -o /etc/apt/keyrings/c54x.asc
-$ echo "deb [signed-by=/etc/apt/keyrings/c54x.asc] https://c54x.org/git/api/packages/c54x/debian noble main" | sudo tee /etc/apt/sources.list.d/c54x.list
+$ sudo apt install -y curl
+$ sudo add-apt-repository -y ppa:pl4ystore/ppa
 $ sudo apt update && sudo apt install -y osmo-banc-repo
 $ sudo apt update && sudo apt install -y operator-full
 ```
 
-The order matters. The `curl` and `echo` lines add the bench's repository and its key. `osmo-banc-repo` adds Osmocom's apt repository (`osmocom:/latest`). Without it, apt installs Ubuntu's older Osmocom packages, and the bench does not run on those.
+The order matters. `osmo-banc-repo` adds Osmocom's apt repository (`osmocom:/latest`). Without it, apt installs Ubuntu's older Osmocom packages, and the bench does not run on those.
 
 Which package to pick:
 
@@ -69,7 +68,7 @@ Which package to pick:
 | `operator-dsp` | the bench alone: network, interface, DSP, QEMU, mobile, PBX |
 | `operator-grgsm` | the bench without the emulated DSP, with gr-gsm instead |
 | `operator-full` | both: **this is the one for the lab** |
-| `operator-ppa` | the whole c54x.org repository, including `osmo-gtk`, `operator-tools` and the `osmo-banc-*` modules |
+| `operator-ppa` | the whole PPA, including `osmo-gtk`, `operator-tools` and the `osmo-banc-*` modules |
 
 If `osmo-gtk` is not installed (`operator-full` does not install it), install it for part 5: `sudo apt install -y osmo-gtk`.
 
