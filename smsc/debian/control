@@ -2,7 +2,7 @@ Source: gsup-smsc-proto
 Section: net
 Priority: optional
 Maintainer: bbaranoff <bastienbaranoff@hotmail.fr>
-Build-Depends: debhelper-compat (= 13), pkg-config, libosmocore-dev, libosmo-gsup-client-dev, libtalloc-dev
+Build-Depends: debhelper-compat (= 13), pkg-config, libosmocore-dev, libosmo-gsup-client-dev, libosmo-abis-dev, libtalloc-dev
 Standards-Version: 4.6.2
 Homepage: https://www.freecalypso.org/hg/old/osmo-playpen
 Rules-Requires-Root: no

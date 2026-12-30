@@ -1,6 +1,11 @@
 #!/usr/bin/make -f
 # Upstream Makefiles point at /opt/osmocni2: CFLAGS and OSMOLIB come from pkg-config instead.
 INC := $(shell pkg-config --cflags libosmo-gsup-client libosmogsm libosmocore talloc)
+# libosmo-gsup-client is linked STATICALLY. Ubuntu's (1.5.0, on libosmocore.so.19) and Osmocom's (1.9.5, on
+# libosmocore.so.22) both install libosmo-gsup-client.so.0: with the two packages on a machine ldconfig points it at
+# Osmocom's, the daemon built here loads the two libosmocore at once and aborts at start (« Assert failed
+# osmo_fsm_register(&iuup_fsm) == 0 »). The other libraries have a soname of their own in each version.
+GSUPC := -l:libosmo-gsup-client.a $(shell pkg-config --libs libosmoabis libosmogsm libosmocore talloc)
 B := debian/gsup-smsc-proto
 
 %:
@@ -12,10 +17,11 @@ override_dh_auto_test:
 
 override_dh_auto_build:
 	$(MAKE) -C src/smsc-daemon CFLAGS="-O2 -g -pthread $(INC)" \
-		OSMOLIB="$$(pkg-config --libs libosmo-gsup-client libosmogsm libosmocore talloc)"
+		OSMOLIB="$(GSUPC)"
 	$(MAKE) -C src/smsc-sendmt CFLAGS="-O2 -g -pthread $(INC)" \
 		OSMOLIB="$$(pkg-config --libs libosmogsm libosmocore)"
 	$(MAKE) -C src/sms-coding-utils
+	! objdump -p src/smsc-daemon/proto-smsc-daemon | grep 'NEEDED.*gsup-client'
 
 override_dh_auto_install:
 	install -d $(B)/usr/bin $(B)/usr/share/doc/gsup-smsc-proto
