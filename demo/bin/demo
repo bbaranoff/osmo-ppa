@@ -189,8 +189,9 @@ pilote() {
     fin
 }
 final() {   # the last screen: only the three lines to get it, nothing else
+    # the lines that add the apt repository of c54x.org are too long for the grid (70 columns): the page that has them
     local l m=$(( (ROWS - 5) / 2 )) t=""
-    for l in "sudo add-apt-repository ppa:pl4ystore/ppa" "sudo apt update" "sudo apt install demo"; do
+    for l in "# apt: github.com/bbaranoff/c54x.org" "sudo apt update" "sudo apt install demo"; do
         t+="$(printf '%*s' $(( (COLS - ${#l}) / 2 )) '')\\e[1;97m${l}\\e[0m\\n\\n"
     done
     sous_titre ""

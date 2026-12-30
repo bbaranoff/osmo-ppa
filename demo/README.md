@@ -23,7 +23,7 @@ What it plays, typed live in tmux and recorded by asciinema (dspcon, qosmocon an
 | tab 3 mobile | `mobile`, left to register (`service is normal`) |
 | the round 1 -> 2 -> 3 -> 4 | each tab again, explained; then in tab 4 |
 | tab 4 appel | `banc-son` (the microphone: a dead input is switched to a live one), then `telnet 0 4247`: `enable`, `show ms`, `call 1 600` (Asterisk's echo), `call 1 hangup` |
-| the end | the text on screen, still with the former Launchpad PPA: `sudo add-apt-repository ppa:pl4ystore/ppa`, `sudo apt update`, `sudo apt install demo` |
+| the end | only `# apt: github.com/bbaranoff/c54x.org` (the page with the lines that add the apt repository), `sudo apt update`, `sudo apt install demo` |
 
 The DSP ROM and the layer 1 firmware are fetched first only when they are missing (they are in no package).
 Subtitles explain every step on two yellow lines at the bottom; the tab bar stays on top.
