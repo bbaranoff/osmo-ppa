@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+l=/usr/local/lib/qosmo/gdb
+if [ "$1" = remove ] && [ "$(readlink "$l" 2>/dev/null)" = /usr/lib/qosmo/gdb ]; then
+    rm -f "$l"; rmdir /usr/local/lib/qosmo 2>/dev/null || true
+fi
+#DEBHELPER#
+exit 0

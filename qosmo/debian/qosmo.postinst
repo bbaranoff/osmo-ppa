@@ -1,0 +1,9 @@
+#!/bin/sh
+# /usr/local/lib/qosmo/gdb -> /usr/lib/qosmo/gdb, unless something is already there (files put by hand)
+set -e
+l=/usr/local/lib/qosmo/gdb
+if [ "$1" = configure ] && [ ! -e "$l" ] && [ ! -L "$l" ]; then
+    mkdir -p /usr/local/lib/qosmo && ln -s /usr/lib/qosmo/gdb "$l" || echo "qosmo: no link $l" >&2
+fi
+#DEBHELPER#
+exit 0
