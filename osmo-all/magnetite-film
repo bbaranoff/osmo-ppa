@@ -56,16 +56,27 @@ dire() { echo "magnetite-film : $*"; echo "$*" >> "$ST"; }
 ACC=${FILM_ACCEL:-8}; LENT="$TMP/lent.txt"; : > "$LENT"; TDEB=0 L0=
 lent_debut() { L0=$(( $(date +%s%3N) - TDEB )); }
 lent_fin() { [ -n "$L0" ] && echo "$L0 $(( $(date +%s%3N) - TDEB ))" >> "$LENT"; L0=; }
-vite() { [ "$ACC" -gt 1 ] 2>/dev/null && echo " (accéléré ×$ACC)"; }
+vite() { [ "$ACC" -gt 1 ] 2>/dev/null && echo " (played ×$ACC)"; }
 # A wait ends when QEMU starts talking: from the first line of its log on, the boot of the phone is
 # shown at its real speed. lent_jusqua_qemu opens the wait and closes it in the background, the
 # moment the log is written (2 minutes at most).
-QLOG=${FILM_QEMU_LOG:-/tmp/calypso/logs/qemu.log}
+# the log is the one the QEMU of the INSTANCE writes (its stderr): qosmocon puts it where the bench was started
+QLOG=${FILM_QEMU_LOG:-}
+qemu_log() {
+    [ -n "$QLOG" ] && { echo "$QLOG"; return; }
+    local p; for p in $(pgrep -f qemu-system-arm); do
+        tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qx "CALYPSO_KEYS_SOCK=/tmp/calypso_keys$INST.sock" && readlink "/proc/$p/fd/2" && return
+    done
+}
 lent_jusqua_qemu() {
     local d=$(( $(date +%s%3N) - TDEB )) i; touch "$TMP/depart"
-    ( for i in $(seq 600); do [ -s "$QLOG" ] && [ "$QLOG" -nt "$TMP/depart" ] && break; sleep 0.2; done
+    ( for i in $(seq 600); do
+          [ -d "$TMP" ] || exit 0              # the film is over
+          q=$(qemu_log); [ -n "$q" ] && [ -s "$q" ] && [ "$q" -nt "$TMP/depart" ] && break; sleep 0.2
+      done
+      [ -d "$TMP" ] || exit 0
       echo "$d $(( $(date +%s%3N) - TDEB ))" >> "$LENT"
-      echo "QEMU démarre le firmware de TI : Magnetite cherche le réseau" >> "$ST" ) &
+      echo "QEMU starts the TI firmware: Magnetite searches for the network" >> "$ST" ) &
 }
 FILMGTK=${MAGNETITE_FILM_GTK:-$(command -v magnetite-film-gtk || echo "$(dirname "$(readlink -f "$0")")/magnetite-film-gtk")}
 AUTO_ST=(); [ "$AUTO" = 1 ] || AUTO_ST=(--auto)
@@ -92,27 +103,30 @@ if [ "$SRC" != non ]; then
     if [ -n "$SRC" ]; then SON=(-f pulse -thread_queue_size 1024 -i "$SRC" -c:a aac -b:a 128k -af aresample=async=1)
     else echo "magnetite-film : pas de sortie PulseAudio trouvée : film sans le son (FILM_SON=source)" >&2; fi
 fi
-ffmpeg -loglevel error -y -f x11grab -thread_queue_size 1024 -framerate 15 -video_size ${L}x$H -i "$DISPLAY+$X0,$Y0" \
+# the WINDOW is recorded, not a place on the screen: it can be moved during the film (whole on the screen)
+ffmpeg -loglevel error -y -f x11grab -thread_queue_size 1024 -framerate 15 -window_id "$W" -i "$DISPLAY" \
        "${SON[@]}" -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p "$OUT" & FF=$!
 echo "magnetite-film : j'enregistre ${L}x$H en +$X0+$Y0 -> $OUT (son : ${SRC:-aucun})"
 sleep 0.5; echo "@debut" >> "$ST"; TDEB=$(date +%s%3N)    # the .srt and the waits count from here
 
 if [ "$BANC" = 1 ]; then
     T0=$(date +%T)
-    dire "Le banc démarre : réseau GSM, téléphone osmocom et Magnetite (firmware de TI)$(vite)"
+    dire "The bench starts: GSM network, OsmocomBB phone and Magnetite (TI firmware)$(vite)"
     lent_jusqua_qemu
     DISPLAY= osmo-all pbx magnetite 2>&1 | tail -1
-    for i in $(seq 80); do journalctl -u osmo-msc --since "$T0" --no-pager | grep -q 'VLR: update for IMSI=00101000100000[2]' && break; sleep 3; done
-    dire "Magnetite est inscrit au réseau 00101"
+    for i in $(seq 80); do journalctl -u osmo-msc --since "$T0" --no-pager | grep -q 'VLR: update for IMSI=00101000100000[2]' && { INSCRIT=1; break; }; sleep 3; done
+    [ -n "${INSCRIT:-}" ] || { echo "magnetite-film : Magnetite did not register in 4 minutes: no film" >&2; exit 1; }
+    dire "Magnetite is registered on network 00101"
     sleep 15
 fi
 if [ "$AUTO" = 1 ]; then
     # each step magnetite-demo announces is a subtitle
     { if [ "$BANC" = 1 ]; then magnetite-demo -B -i "$INST"; else magnetite-demo -i "$INST"; fi; } 2>&1 |
         while IFS= read -r l; do
-            echo "$l"; t=${l#magnetite-demo : }
+            echo "$l"; t=${l#magnetite-demo : }; lent_fin
             case $l in      # the phone's restart is a wait too, until its QEMU talks
-                *redémarre*) lent_jusqua_qemu; t="$t$(vite)" ;;
+                *restarts*) lent_jusqua_qemu; t="$t$(vite)" ;;
+                *"waiting for"*) lent_debut; t="$t$(vite)" ;;
             esac
             echo "${t^}" >> "$ST"
         done

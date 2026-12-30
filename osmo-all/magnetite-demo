@@ -4,7 +4,7 @@
 # raccroche, reçoit un SMS du mobile du banc et l'ouvre.
 #   magnetite-demo [-B] [-i INSTANCE] [-n NUMERO] [-d SECONDES] [-m MSISDN] [TEXTE…]
 set -u
-BOOT=1 INST=2 NUM=600 DUREE=20 DEST=100102 VTY_MOBILE=4247
+BOOT=1 INST=2 NUM=600 DUREE=20 DEST= VTY_MOBILE=4247 VTY_HLR=4258
 while getopts Bi:n:d:m:h o; do case $o in
     B) BOOT=0 ;;        # sans le redémarrage du téléphone
     i) INST=$OPTARG ;; n) NUM=$OPTARG ;; d) DUREE=$OPTARG ;; m) DEST=$OPTARG ;;
@@ -13,45 +13,93 @@ shift $((OPTIND - 1))
 TEXTE=${*:-hello from bastien}
 SOCK=/tmp/calypso_keys$INST.sock
 [ "$INST" = 1 ] && SOCK=/tmp/calypso_keys.sock
-[ -S "$SOCK" ] || { echo "magnetite-demo : pas de clavier $SOCK (banc lancé ? osmo-all pbx magnetite)" >&2; exit 1; }
+[ -S "$SOCK" ] || { echo "magnetite-demo : no keypad $SOCK (is the bench up? osmo-all pbx magnetite)" >&2; exit 1; }
+
+# its number: <node>00<op><rank>, so it changes with the node; the HLR gives it from the IMSI
+if [ -z "$DEST" ]; then
+    exec 4<>/dev/tcp/127.0.0.1/$VTY_HLR && { printf 'enable\nsubscriber imsi 00101000100000%s show\n' "$INST" >&4
+        DEST=$(timeout 5 grep -a -m1 'MSISDN:' <&4 | tr -dc 0-9); exec 4<&-; }
+    [ -n "$DEST" ] || { echo "magnetite-demo : no number for phone $INST in the HLR (option -m)" >&2; exit 1; }
+fi
 
 touches() {     # touches TOUCHE… : appuie et relâche chaque touche sur le clavier de l'instance
+    # the photo of the phone (osmo-c123-gtk.py) is told too, on its own socket: it lights the key
     python3 - "$SOCK" "$@" <<'PY'
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+def envoie(cmd, t):
+    m = ("%s %s\n" % (cmd, t)).encode()
+    try: s.sendto(m, sys.argv[1] + ".vue")
+    except OSError: pass                    # no photo open
+    s.sendto(m, sys.argv[1])
 for t in sys.argv[2:]:
-    s.sendto(("press %s\n" % t).encode(), sys.argv[1]); time.sleep(0.25)
-    s.sendto(("release %s\n" % t).encode(), sys.argv[1]); time.sleep(0.5)
+    envoie("press", t); time.sleep(0.4)
+    envoie("release", t); time.sleep(0.5)
 PY
+}
+connexion() {   # the network still holds a connection of the instance (osmo-msc, VTY 4254)
+    { exec 5<>/dev/tcp/127.0.0.1/4254 && { printf 'enable\nshow connection\n' >&5; timeout 2 cat <&5; exec 5>&-; }; } 2>/dev/null |
+        grep -aqE "00101000100000$INST|[^0-9]$DEST([^0-9]|\$)"
 }
 
 if [ "$BOOT" = 1 ]; then
     # the phone alone, not the bench: its two windows of the tmux session (DSP, then firmware)
     SES=${OSMO_ALL_SESSION:-osmo-all}
-    tmux has-session -t "$SES" 2>/dev/null || { echo "magnetite-demo : pas de session tmux $SES (osmo-all pbx magnetite)" >&2; exit 1; }
-    echo "magnetite-demo : Magnetite redémarre (firmware de TI, à froid)"
+    tmux has-session -t "$SES" 2>/dev/null || { echo "magnetite-demo : no tmux session $SES (osmo-all pbx magnetite)" >&2; exit 1; }
+    echo "magnetite-demo : Magnetite restarts (TI firmware, cold)"
     T0=$(date +%T)
     tmux respawn-window -k -t "$SES:magnetite-dsp" && tmux respawn-window -k -t "$SES:magnetite" ||
-        { echo "magnetite-demo : fenêtres magnetite-dsp / magnetite introuvables dans $SES" >&2; exit 1; }
+        { echo "magnetite-demo : no window magnetite-dsp / magnetite in $SES" >&2; exit 1; }
     for i in $(seq 60); do
         journalctl -u osmo-msc --since "$T0" --no-pager 2>/dev/null | grep -q "VLR: update for IMSI=.*MSISDN=$DEST" && break; sleep 2
     done
-    [ "$i" = 60 ] && { echo "magnetite-demo : pas d'inscription du $DEST en 2 min" >&2; exit 1; }
-    echo "magnetite-demo : inscrit au réseau ($DEST)"; sleep 8
+    [ "$i" = 60 ] && { echo "magnetite-demo : $DEST did not register in 2 minutes" >&2; exit 1; }
+    echo "magnetite-demo : registered on the network ($DEST)"; sleep 8
 fi
-echo "magnetite-demo : l'instance $INST compose le $NUM"
-touches $(echo "$NUM" | sed 's/\*/star /g; s/#/hash /g; s/[0-9]/& /g') ok
-echo "magnetite-demo : appel tenu $DUREE s (parle dans le micro : le 600 renvoie l'écho)"
+# the call is checked on the network's side: the TI firmware sometimes boots on its « Network selected »
+# screen, which eats the digits; it comes back to its idle screen by itself, and the number is dialled again
+for i in $(seq 20); do connexion || break; sleep 1; done        # the registration's own connection: over
+for essai in 1 2 3; do
+    echo "magnetite-demo : phone $INST dials $NUM$([ $essai = 1 ] || echo " (again, try $essai)")"
+    touches $(echo "$NUM" | sed 's/\*/star /g; s/#/hash /g; s/[0-9]/& /g') ok
+    for i in $(seq 25); do connexion && break 2; sleep 1; done
+done
+connexion || { echo "magnetite-demo : no call after 3 tries"; exit 1; }
+echo "magnetite-demo : call held for $DUREE s (speak into the microphone: 600 is an echo test)"
 sleep "$DUREE"
-echo "magnetite-demo : raccroche"
+echo "magnetite-demo : hangs up"
 touches rsb                 # « End », la touche programmable de droite
 sleep 6
+# the network keeps the connection of the call up to a minute after the hang-up: an SMS sent
+# meanwhile goes down that dead channel and is lost. Gone: the network pages the phone.
+if connexion; then
+    echo "magnetite-demo : waiting for the network to release the call's channel"
+    for i in $(seq 50); do connexion || break; sleep 2; done
+    connexion && { echo "magnetite-demo : the call's channel is still not released, no SMS"; exit 1; }
+    sleep 2
+fi
 
-echo "magnetite-demo : SMS « $TEXTE » du mobile du banc vers le $DEST"
-exec 3<>/dev/tcp/127.0.0.1/$VTY_MOBILE || { echo "magnetite-demo : VTY du mobile ($VTY_MOBILE) injoignable" >&2; exit 1; }
+RELAIS=${SMS_RELAIS_LOG:-/tmp/calypso/logs/smsc-op1.log} REMIS="MT SMS injected: IMSI=00101000100000$INST"
+AVANT=$(grep -ac "$REMIS" "$RELAIS" 2>/dev/null)
+RECU='OSMO_GSUP_MSGT_MT_FORWARD_SM_RESULT' REFUS='Rx GSUP OSMO_GSUP_MSGT_MT_FORWARD_SM_ERROR'     # the phone acknowledged it, or not
+RECUS=$(grep -ac "$RECU" "$RELAIS" 2>/dev/null) REFUSES=$(grep -ac "$REFUS" "$RELAIS" 2>/dev/null)
+echo "magnetite-demo : text message « $TEXTE » from the other phone to $DEST"
+exec 3<>/dev/tcp/127.0.0.1/$VTY_MOBILE || { echo "magnetite-demo : the other phone's VTY ($VTY_MOBILE) does not answer" >&2; exit 1; }
 printf 'enable\nsms 1 %s %s\n' "$DEST" "$TEXTE" >&3
 timeout 25 grep -a -m1 'SMS to' <&3 | tr -d '\r' | sed 's/^% */magnetite-demo : /'
 exec 3<&-
-sleep 8
-echo "magnetite-demo : « Read » : l'instance $INST ouvre le message"
-touches lsb; sleep 2; touches lsb     # « Read » : la liste, puis le texte
+# « successful » is the SMSC taking it, not the phone receiving it: the relay must send it on
+if [ -r "$RELAIS" ]; then
+    for i in $(seq 30); do [ "$(grep -ac "$REMIS" "$RELAIS")" -gt "${AVANT:-0}" ] && break; sleep 1; done
+    [ "$(grep -ac "$REMIS" "$RELAIS")" -gt "${AVANT:-0}" ] || { echo "magnetite-demo : the message was not sent on to $DEST (see $RELAIS)"; exit 1; }
+    # « Read » is under the left soft key only once the message is there: before, it is « Names »
+    for i in $(seq 60); do
+        [ "$(grep -ac "$RECU" "$RELAIS")" -gt "${RECUS:-0}" ] && break
+        [ "$(grep -ac "$REFUS" "$RELAIS")" -gt "${REFUSES:-0}" ] && break
+        sleep 1
+    done
+    [ "$(grep -ac "$RECU" "$RELAIS")" -gt "${RECUS:-0}" ] || { echo "magnetite-demo : the phone did not receive the message (see $RELAIS)"; exit 1; }
+    echo "magnetite-demo : the phone received the message"; sleep 4
+else sleep 8; fi
+echo "magnetite-demo : « Read »: phone $INST opens the message"
+touches lsb; sleep 3; touches lsb     # « Read » : la liste, puis le texte

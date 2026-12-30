@@ -10,6 +10,7 @@
     +-----------+--------------------------------------+
 
 The phone is osmo-c123-gtk.py --plug, embedded: its live screen, its keys under the mouse.
+The window moves when anything else is dragged.
 The two logs follow the bench when it restarts (the MSC is reconnected, the QEMU of the instance is
 found again by its key socket).
 
@@ -81,13 +82,13 @@ BRUIT_QEMU = re.compile(r"^\[sim\] (DTX|CONF1) ")          # one line per byte o
 
 # --auto: the sentence shown when the MSC log says so (first match; the same one is not repeated)
 AUTO = [
-    (re.compile(r"Location Updating Accept|LU.*(accept|success|done)|VLR: update for IMSI", re.I), "Le téléphone s'inscrit au réseau"),
-    (re.compile(r"\bSETUP to (\S+)"), "Appel vers le \\1"),
-    (re.compile(r"Assignment Complete"), "Le réseau attribue le canal de parole"),
-    (re.compile(r"\bALERT", re.I), "Ça sonne"),
-    (re.compile(r"\bCONNECT\b(?! ACK)"), "Appel établi"),
-    (re.compile(r"DISCONNECT|REL(EASE)?[_ ]COMPL"), "Fin de l'appel"),
-    (re.compile(r"MNSMS-EST-IND|RP-DATA"), "Un SMS passe par le réseau"),
+    (re.compile(r"Location Updating Accept|LU.*(accept|success|done)|VLR: update for IMSI", re.I), "The phone registers on the network"),
+    (re.compile(r"\bSETUP to (\S+)"), "Call to \\1"),
+    (re.compile(r"Assignment Complete"), "The network assigns the speech channel"),
+    (re.compile(r"\bALERT", re.I), "It rings"),
+    (re.compile(r"\bCONNECT\b(?! ACK)"), "Call established"),
+    (re.compile(r"DISCONNECT|REL(EASE)?[_ ]COMPL"), "End of the call"),
+    (re.compile(r"MNSMS-EST-IND|RP-DATA"), "A text message goes through the network"),
 ]
 DUREE_MAX = 7.0       # seconds a subtitle stays without a successor
 
@@ -272,7 +273,7 @@ def suivre_msc(j, st=None):
         finally:
             s.close()
         GLib.idle_add(j.etat, False)
-        GLib.idle_add(j.ligne, "— osmo-msc est parti, j'attends son retour —")
+        GLib.idle_add(j.ligne, "— osmo-msc is gone, waiting for it —")
         time.sleep(1)
 
 
@@ -329,7 +330,7 @@ def suivre_qemu(j, instance):
         except OSError:
             pass
         GLib.idle_add(j.etat, False)
-        GLib.idle_add(j.ligne, "— ce QEMU est parti, j'attends le suivant —")
+        GLib.idle_add(j.ligne, "— this QEMU is gone, waiting for the next one —")
         time.sleep(0.7)
 
 
@@ -354,7 +355,7 @@ def main():
 
     f = Gtk.Window(title="magnetite-film")
     f.set_decorated(False)                      # the film is the window, nothing around it
-    f.set_keep_above(True)                      # and nothing over it: what is filmed is a rectangle of the screen
+    # not kept above: the window itself is filmed, not a rectangle of the screen; another one may cover it
     f.set_default_size(L, H)
     f.set_size_request(L, H)
     f.set_resizable(False)
@@ -388,11 +389,38 @@ def main():
     cadre.pack_start(gauche, False, False, 0)
 
     droite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=marge, homogeneous=True)
-    msc = Journal("osmo-msc", "le cœur de réseau : appels, SMS, inscriptions (journal en direct)", VERT, REGLES_MSC)
-    qemu = Journal("QEMU", "le téléphone émulé", BLEU, REGLES_QEMU)
+    msc = Journal("osmo-msc", "the core network: calls, SMS, registrations (live log)", VERT, REGLES_MSC)
+    qemu = Journal("QEMU", "the emulated phone", BLEU, REGLES_QEMU)
     droite.pack_start(msc, True, True, 0)
     droite.pack_start(qemu, True, True, 0)
     cadre.pack_start(droite, True, True, 0)
+
+    # no title bar: the window is moved by dragging anything but the phone (its keys take the clicks)
+    # Kept whole on the screen: ffmpeg records the window and stops as soon as a part of it is outside.
+    prise_a = [None]                                # the pointer inside the window, while it is dragged
+
+    def tirer(_w, ev):
+        if ev.button == 1 and ev.type == Gdk.EventType.BUTTON_PRESS:
+            x, y = f.get_position()
+            prise_a[0] = (ev.x_root - x, ev.y_root - y)
+        return True
+
+    def suivre(_w, ev):
+        if prise_a[0]:
+            e = f.get_screen()
+            f.move(int(min(max(ev.x_root - prise_a[0][0], 0), max(e.get_width() - L, 0))),
+                   int(min(max(ev.y_root - prise_a[0][1], 0), max(e.get_height() - H, 0))))
+        return True
+
+    def poser(_w, _ev):
+        prise_a[0] = None
+        return True
+    masque = Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.BUTTON1_MOTION_MASK
+    for w in (f, msc.vue, qemu.vue):                # the logs too: without this a click there selects text
+        w.add_events(masque)
+        w.connect("button-press-event", tirer)
+        w.connect("motion-notify-event", suivre)
+        w.connect("button-release-event", poser)
 
     f.show_all()
     if a.position:
@@ -403,7 +431,7 @@ def main():
 
     def brancher():
         if not os.path.isfile(a.gtk):
-            msc.ligne("magnetite-film-gtk : %s introuvable : pas de téléphone" % a.gtk)
+            msc.ligne("magnetite-film-gtk : %s not found: no phone" % a.gtk)
             return False
         enfant[0] = subprocess.Popen([sys.executable, a.gtk, "--modele", a.modele, "--instance", str(a.instance),
                                       "--hauteur", str(h_photo), "--plug", str(prise.get_id())],

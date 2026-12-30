@@ -24,7 +24,8 @@
 #                   it is off by default)
 #       a51         the network ciphers: A5/1, authentication required (set on the running MSC
 #                   and BSC through their VTY, nothing written to their files: the next start
-#                   without a51 is back to what the files say, A5/0)
+#                   without a51 is back to what the files say; magnetite alone: A5/0, whatever
+#                   they say, the calls of the TI firmware are not reliable under A5/1)
 #       no-gdb      without gdb on the ARM of the bench's phone (by default: telnet 0 44444, stub tcp::1235)
 #       asm-logs    the assembly logs of the ARM, for each phone of the bench (QEMU plugins of
 #                   qosmo/tools/qosmo-tbring, in $QOSMO_PLUGINS, else /usr/local/lib/qosmo):
@@ -237,6 +238,12 @@ if [ "$a51" = 1 ]; then
     if vty 4254 "configure terminal" network "encryption a5 1" "authentication required" \
        && vty 4242 "configure terminal" network "encryption a5 1"; then echo "osmo-all : a51 : MSC et BSC en A5/1, authentification exigée"
     else echo "osmo-all : a51 : VTY du MSC (4254) ou du BSC (4242) injoignable : le réseau reste comme ses fichiers le disent" >&2; exit 1; fi
+elif [ "$magnetite" = 1 ]; then
+    # the TI firmware: A5/0, its calls are not reliable under A5/1 (magnetite a51: A5/1 all the same)
+    for i in $(seq 100); do ss -ltnH 2>/dev/null | grep -q ':4254 ' && ss -ltnH 2>/dev/null | grep -q ':4242 ' && break; sleep 0.2; done
+    if vty 4254 "configure terminal" network "encryption a5 0" \
+       && vty 4242 "configure terminal" network "encryption a5 0"; then echo "osmo-all : magnetite : MSC et BSC en A5/0"
+    else echo "osmo-all : magnetite : VTY du MSC (4254) ou du BSC (4242) injoignable : A5/0 non posé" >&2; exit 1; fi
 fi
 [ "$pbx" = 1 ] && { command -v pbx >/dev/null && pbx || echo "osmo-all : pbx absent ou en échec" >&2; }
 mkdir -p "$LOGS"; NOMS=()
